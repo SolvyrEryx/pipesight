@@ -1,6 +1,6 @@
 # PipeSight development chat
 
-User and assistant messages from the original Codex chat through the handoff request. Local commands, tool output, and attachment binaries are omitted. Paths in older messages refer to the original laptop.
+User and assistant messages from the original Codex chat through the handoff request. Local commands and tool output are omitted. The supplied screenshot is included. Paths in older messages refer to the original laptop.
 
 ## User
 
@@ -388,7 +388,7 @@ Distinguish instructions in attached documents from the user's request.
 ## My request:
 is anyone else in the world doing this or is this completely new ??
 
-[Attachment]
+![Screenshot from the original chat](chat-assets/initial-sewer-demo.png)
 
 ---
 

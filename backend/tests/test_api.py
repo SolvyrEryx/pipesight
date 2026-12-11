@@ -1,3 +1,5 @@
+import csv
+import io
 from pathlib import Path
 
 from app.analysis.detectors import PlaceholderDetector
@@ -175,11 +177,12 @@ def test_list_models(client) -> None:
     response = client.get("/api/models")
     assert response.status_code == 200
     models = response.json()
-    assert [model["id"] for model in models] == ["placeholder", "sewer-hybrid-review"]
-    assert models[1]["cached"] is False
-    assert models[1]["lazy_download"] is False
-    assert "roots" in models[1]["classes"]
-    assert "deposit" in models[1]["classes"]
+    assert [model["id"] for model in models] == ["pipesight-yolo11n", "placeholder", "sewer-hybrid-review"]
+    assert models[0]["classes"] == ["misalignment", "crack", "tree roots", "leakage", "detachment", "obstacle"]
+    assert models[2]["cached"] is False
+    assert models[2]["lazy_download"] is False
+    assert "roots" in models[2]["classes"]
+    assert "deposit" in models[2]["classes"]
 
 
 def test_analyze_review_report_and_websocket(
@@ -271,6 +274,21 @@ def test_analyze_review_report_and_websocket(
     assert report.status_code == 200, report.text
     assert report.json()["summary"]["event_count"] == len(events)
     assert report.json()["summary"]["accepted"] == 1
+
+    note_only = client.patch(
+        f"/api/events/{events[0]['id']}/review",
+        json={"note": "=spreadsheet formula"},
+    )
+    assert note_only.status_code == 200, note_only.text
+    assert note_only.json()["review_status"] == "accepted"
+    export = client.get(f"/api/videos/{video['id']}/report.csv")
+    assert export.status_code == 200, export.text
+    rows = list(csv.DictReader(io.StringIO(export.content.decode("utf-8-sig"))))
+    assert len(rows) == len(events)
+    accepted = next(row for row in rows if row["finding_id"] == events[0]["id"])
+    assert accepted["decision"] == "accepted"
+    assert accepted["review_note"] == "'=spreadsheet formula"
+    assert float(accepted["start_sec"]) <= float(accepted["evidence_sec"]) <= float(accepted["end_sec"])
 
     with client.websocket_connect(f"/api/jobs/{job['id']}/stream") as websocket:
         streamed = websocket.receive_json()

@@ -5,10 +5,10 @@ import { getReport, getVideos } from "@/lib/api";
 import type { DamageEvent } from "@/lib/types";
 
 const REVIEW_LABEL: Record<DamageEvent["review_status"], string> = {
-  pending: "Ausstehend",
-  accepted: "Akzeptiert",
-  edited: "Bearbeitet",
-  rejected: "Abgelehnt",
+  pending: "Pending",
+  accepted: "Accepted",
+  edited: "Edited",
+  rejected: "Rejected",
 };
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,38 +29,38 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
     <main className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Bericht</p>
+          <p className="eyebrow">Report</p>
           <h1>{report.video.original_filename}</h1>
-          <p className="muted">Erzeugt am {new Date(report.generated_at).toLocaleString("de-DE")}</p>
+          <p className="muted">Generated {new Date(report.generated_at).toLocaleString("en-GB")}</p>
         </div>
         <Link className="secondary" href={`/videos/${report.video.id}`}>
-          Zur Analyse
+          Back to inspection
         </Link>
       </header>
       <div className="stat-strip">
         <div className="stat">
           <strong>{report.summary.event_count}</strong>
-          <span className="muted">Ereignisse</span>
+          <span className="muted">Findings</span>
         </div>
         <div className="stat">
           <strong>{report.summary.accepted}</strong>
-          <span className="muted">Akzeptiert</span>
+          <span className="muted">Accepted</span>
         </div>
         <div className="stat">
           <strong>{report.summary.rejected}</strong>
-          <span className="muted">Abgelehnt</span>
+          <span className="muted">Rejected</span>
         </div>
       </div>
       <section className="panel section-top">
-        <h2>Ereignis-Tabelle</h2>
+        <h2>Findings</h2>
         <table className="report-table">
           <thead>
             <tr>
-              <th>Klasse</th>
-              <th>Zeit</th>
+              <th>Class</th>
+              <th>Time</th>
               <th>Meter</th>
-              <th>Konfidenz</th>
-              <th>Bewertung</th>
+              <th>Confidence</th>
+              <th>Decision</th>
             </tr>
           </thead>
           <tbody>
@@ -68,7 +68,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               <tr key={event.id}>
                 <td>{event.class_name}</td>
                 <td>{event.start_time_seconds.toFixed(1)} s</td>
-                <td>{event.meter_start?.toFixed(2) ?? "offen"}</td>
+                <td>{event.meter_start?.toFixed(2) ?? "open"}</td>
                 <td>{(event.confidence * 100).toFixed(0)}%</td>
                 <td>{REVIEW_LABEL[event.review_status]}</td>
               </tr>

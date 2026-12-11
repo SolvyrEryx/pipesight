@@ -16,7 +16,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (user: User) => void
     window.setTimeout(() => {
       const match = USERS.find(user => user.id === id.trim().toUpperCase() && user.password === password)
       if (!match) {
-        setError('Mitarbeiter-ID oder Passwort ungültig.')
+        setError('Incorrect employee ID or password.')
         setLoading(false)
         return
       }
@@ -30,7 +30,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (user: User) => void
         <div className="login-brand">
           <Image
             src="/logo-placeholder.svg"
-            alt="SewerScan"
+            alt="PipeSight"
             width={52}
             height={38}
             priority
@@ -38,23 +38,23 @@ export default function LoginScreen({ onLogin }: { onLogin: (user: User) => void
             style={{ objectFit: 'contain', objectPosition: 'center' }}
           />
           <div>
-            <strong>SewerScan</strong>
-            <span>KANALINSPEKTION · KI</span>
+            <strong>PipeSight</strong>
+            <span>SEWER INSPECTION</span>
           </div>
         </div>
-        <h1>Anmelden</h1>
-        <p>Demo-Zugang: MW-001 / 123456</p>
+        <h1>Sign in</h1>
+        <p>Demo access: MW-001 / 123456</p>
         <label>
-          <span>Mitarbeiter-ID</span>
+          <span>Employee ID</span>
           <input value={id} onChange={event => { setId(event.target.value); setError('') }} placeholder="MW-001" autoComplete="username" />
         </label>
         <label>
-          <span>Passwort</span>
+          <span>Password</span>
           <input value={password} onChange={event => { setPassword(event.target.value); setError('') }} placeholder="123456" type="password" autoComplete="current-password" />
         </label>
         {error && <div className="login-error">{error}</div>}
         <button className="btn primary" disabled={!id || !password || loading} type="submit">
-          {loading ? 'Wird geprüft...' : 'Anmelden'}
+          {loading ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
     </div>

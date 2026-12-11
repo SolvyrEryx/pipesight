@@ -29,18 +29,23 @@ export function videoToStreet(video: Video): Street {
 export function groupEventsToFindings(video: Video, events: DamageEvent[]): Finding[] {
   const grouped = new Map<string, DamageEvent[]>()
   for (const event of events) {
-    const key = event.snapshot_frame_index == null
+    const pipeSight = event.snapshot_detections.some(
+      detection => detection.event_id === event.id && detection.source_model === 'pipesight-yolo11n',
+    )
+    const key = pipeSight || event.snapshot_frame_index == null
       ? `event-${event.id}`
       : `frame-${event.snapshot_frame_index}`
     grouped.set(key, [...(grouped.get(key) ?? []), event])
   }
   return Array.from(grouped.entries()).map(([, group], index) => {
     const representative = [...group].sort((a, b) => b.confidence - a.confidence)[0]
-    const detections = mergeDetections(group)
+    const detections = mergeDetections(group).filter(
+      detection => detection.source_model !== 'pipesight-yolo11n' || detection.event_id === representative.id,
+    )
     const status = groupStatus(group)
     const classes = unique(group.flatMap(event => [
       event.class_name,
-      ...event.snapshot_detections.map(detection => detection.class_name),
+      ...detections.map(detection => detection.class_name),
     ])).map(normalizeDamageClass)
     const sourceModels = unique(detections.map(detection => detection.source_model).filter(Boolean))
     const ocrMeter = representative.overlay?.distance_m
@@ -61,7 +66,7 @@ export function groupEventsToFindings(video: Video, events: DamageEvent[]): Find
       sv: null,
       st: status,
       ts: formatTimestamp(representative.start_time_seconds),
-      pos: frame == null ? 'Frame offen' : classes.length > 1 ? `Frame ${frame} · ${classes.length} Klassen` : `Frame ${frame}`,
+      pos: frame == null ? 'Frame unavailable' : classes.length > 1 ? `Frame ${frame} · ${classes.length} classes` : `Frame ${frame}`,
       street: video.id,
       snapshotUrl: representative.snapshot_url,
       snapshotFrameIndex: frame,
@@ -71,6 +76,7 @@ export function groupEventsToFindings(video: Video, events: DamageEvent[]): Find
       videoWidth: video.width,
       videoHeight: video.height,
       startSeconds: representative.start_time_seconds,
+      endSeconds: representative.end_time_seconds,
       sourceModels,
       note: group.find(event => event.review_note)?.review_note ?? null,
       reminderDueAt: reminder?.reminder_due_at ?? null,
@@ -107,7 +113,7 @@ export function formatReminderShort(dueAt?: string | null): string {
   if (!dueAt) return ''
   const date = new Date(dueAt)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('de-DE', {
+  return date.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
@@ -162,7 +168,7 @@ export function toArchiveEntry(video: Video, events: DamageEvent[], job?: Job | 
   return {
     id: video.id,
     n: video.route_name || video.overlay?.street || video.original_filename.replace(/\.[^.]+$/, ''),
-    date: new Date(video.created_at).toLocaleDateString('de-DE'),
+    date: new Date(video.created_at).toLocaleDateString('en-GB'),
     len: lengthLabel(video),
     diam: video.pipe_diameter || video.overlay?.dn || 'DN -',
     mat: video.pipe_material || video.overlay?.material || 'Video',
@@ -188,13 +194,13 @@ export function exportCSV(entries: ArchiveEntry[], findings: Finding[]) {
       finding.sv ? String(finding.sv) : '',
       statusLabel(finding.st),
     ]))
-  const header = ['Auftrag', 'Datei', 'Datum', 'Code', 'Schadensklasse', 'Meter', 'Zeit', 'Konfidenz', 'Schweregrad', 'Status']
+  const header = ['Inspection', 'File', 'Date', 'Code', 'Defect class', 'Meter', 'Time', 'Confidence', 'Severity', 'Status']
   const csv = [header, ...rows].map(row => row.map(value => `"${value.replace(/"/g, '""')}"`).join(';')).join('\r\n')
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = entries.length === 1 ? `${shortId(entries[0].id)}_Inspektion.csv` : 'SewerScan_Archiv.csv'
+  link.download = entries.length === 1 ? `${shortId(entries[0].id)}_inspection.csv` : 'PipeSight_Archive.csv'
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -231,7 +237,7 @@ export function buildUploadMetadata(stammdaten: Stammdaten | null, location: Upl
 
   metadata.location = {
     mode: 'shared',
-    label: stammdatenLabel || location.label?.trim() || 'Aktueller Standort',
+    label: stammdatenLabel || location.label?.trim() || 'Current location',
     address: location.address?.trim() || undefined,
     latitude: location.latitude,
     longitude: location.longitude,
@@ -259,10 +265,10 @@ export function hasLocation(street: Street): boolean {
 }
 
 export function locationStatusLabel(location?: VideoLocation): string {
-  if (location?.status === 'confirmed') return 'Bestätigt'
-  if (location?.status === 'suggested') return 'Vorschlag'
-  if (location?.address || location?.label) return 'Adresse'
-  return 'Kein Standort'
+  if (location?.status === 'confirmed') return 'Confirmed'
+  if (location?.status === 'suggested') return 'Suggestion'
+  if (location?.address || location?.label) return 'Address'
+  return 'Map details'
 }
 
 export function osmRasterStyle(): StyleSpecification {
@@ -303,7 +309,7 @@ export function lengthLabel(video: Video): string {
     return `${Math.abs(video.meter_end - video.meter_start).toFixed(1)} m`
   }
   if (video.duration_seconds != null) return `${Math.round(video.duration_seconds)} s`
-  return 'offen'
+  return 'open'
 }
 
 export function formatTimestamp(seconds: number): string {
@@ -319,10 +325,10 @@ export function formatDuration(seconds?: number | null): string {
 }
 
 export function statusLabel(status: ValidationStatus): string {
-  if (status === 'accepted') return 'Bestätigt'
-  if (status === 'rejected') return 'Abgelehnt'
-  if (status === 'edited') return 'Bearbeitet'
-  return 'Offen'
+  if (status === 'accepted') return 'Confirmed'
+  if (status === 'rejected') return 'Rejected'
+  if (status === 'edited') return 'Edited'
+  return 'Pending'
 }
 
 export function modelColor(sourceModel: string): string {

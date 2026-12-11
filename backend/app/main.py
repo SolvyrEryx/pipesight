@@ -1,12 +1,17 @@
 import asyncio
+import shutil
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import mkdtemp
 from typing import Any, Dict, List, Optional
 
 from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from redis.exceptions import RedisError
+from starlette.background import BackgroundTask
 
 from app import location as location_service
 from app import overlay as overlay_service
@@ -17,10 +22,13 @@ from app.analysis.model_registry import (
     model_payload,
 )
 from app.analysis.video import create_browser_preview, probe_video
+from app.camera_distance import MAX_LOG_BYTES, read_distance_log
 from app.config import Settings, ensure_data_dirs, get_settings
+from app.handoff import build_handoff
 from app.queue import enqueue_analysis_job
-from app.reporting import build_report
+from app.reporting import build_evidence_csv, build_reinspection_csv, build_report
 from app.repository import Repository
+from app.repeat_pass import compare_pass
 from app.schemas import (
     AnalyzeRequest,
     EventRead,
@@ -28,6 +36,10 @@ from app.schemas import (
     ModelRead,
     ReportRead,
     ReviewUpdate,
+    RepeatPassRequest,
+    VisibilityFlag,
+    VisibilityGap,
+    VisibilityScan,
     VideoLocationSuggestRequest,
     VideoLocationUpdate,
     VideoRead,
@@ -285,6 +297,107 @@ def create_app() -> FastAPI:
         if event is None:
             raise HTTPException(status_code=404, detail="Event not found")
         return event
+
+    @api.get("/api/videos/{video_id}/visibility", response_model=Optional[VisibilityScan])
+    def get_visibility(video_id: str, repo: Repository = Depends(get_repo)) -> Optional[Dict[str, Any]]:
+        if repo.get_video(video_id) is None:
+            raise HTTPException(status_code=404, detail="Video not found")
+        return repo.get_visibility(video_id)
+
+    @api.post("/api/videos/{video_id}/distance-log", response_model=Optional[VisibilityScan])
+    async def import_distance_log(
+        video_id: str, file: UploadFile = File(...),
+        pipe_id: Optional[str] = Form(None, max_length=80), is_demo: bool = Form(False),
+        repo: Repository = Depends(get_repo),
+    ) -> Optional[Dict[str, Any]]:
+        video = repo.get_video(video_id)
+        if video is None:
+            raise HTTPException(status_code=404, detail="Video not found")
+        data = await file.read(MAX_LOG_BYTES + 1)
+        await file.close()
+        try:
+            readings = read_distance_log(data, video["duration_seconds"])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        repo.store_distance_log(
+            video_id, safe_filename(file.filename or "camera-distance.csv"),
+            clean_optional(pipe_id), is_demo, readings,
+        )
+        return repo.get_visibility(video_id)
+
+    @api.patch("/api/videos/{video_id}/visibility/{gap_id}", response_model=VisibilityGap)
+    def flag_gap(
+        video_id: str, gap_id: str, flag: VisibilityFlag, repo: Repository = Depends(get_repo),
+    ) -> Dict[str, Any]:
+        gap = repo.flag_visibility_gap(video_id, gap_id, flag.flagged)
+        if gap is None:
+            raise HTTPException(status_code=404, detail="Visibility gap not found")
+        return gap
+
+    @api.get("/api/videos/{video_id}/repeat-candidates")
+    def repeat_candidates(video_id: str, repo: Repository = Depends(get_repo)):
+        return repo.repeat_candidates(video_id)
+
+    @api.post("/api/videos/{video_id}/visibility/{gap_id}/repeat")
+    def repeat_pass(video_id: str, gap_id: str, request: RepeatPassRequest, repo: Repository = Depends(get_repo)):
+        original = repo.get_visibility(video_id)
+        repeat = repo.get_visibility(request.repeat_id)
+        if (not request.same_origin or video_id == request.repeat_id or not original or not repeat
+                or request.repeat_id not in {candidate["id"] for candidate in repo.repeat_candidates(video_id)}):
+            raise HTTPException(status_code=422, detail="Choose a second scan with the same pipe ID and confirm the shared distance origin.")
+        try:
+            results = compare_pass(original, repeat, gap_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if request.verify and not results["complete"]:
+            raise HTTPException(status_code=409, detail="Some metres still need usable footage.")
+        fingerprint = results.pop("fingerprint")
+        results["verified_at"] = repo.repeat_review(gap_id, request.repeat_id, fingerprint, request.verify)
+        return results
+
+    @api.get("/api/videos/{video_id}/reinspection.csv")
+    def download_reinspection_csv(video_id: str, repo: Repository = Depends(get_repo)) -> Response:
+        video = repo.get_video(video_id)
+        if video is None:
+            raise HTTPException(status_code=404, detail="Video not found")
+        scan = repo.get_visibility(video_id)
+        return Response(
+            build_reinspection_csv(video, scan["gaps"] if scan else [], scan.get("distance_log") if scan else None),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=pipesight-reinspection.csv", "Cache-Control": "no-store"},
+        )
+
+    @api.get("/api/videos/{video_id}/reinspection.zip")
+    def download_handoff(
+        video_id: str, repo: Repository = Depends(get_repo), app_settings: Settings = Depends(get_app_settings),
+    ) -> FileResponse:
+        video = repo.get_video(video_id)
+        if video is None:
+            raise HTTPException(status_code=404, detail="Video not found")
+        scan = repo.get_visibility(video_id)
+        if not scan or not any(gap["flagged_at"] for gap in scan["gaps"]):
+            raise HTTPException(status_code=409, detail="Flag a visibility gap before exporting a handoff.")
+        work = Path(mkdtemp(prefix="reinspection-", dir=app_settings.data_dir))
+        try:
+            archive = build_handoff(work, video, scan, app_settings.frames_dir)
+        except (ValueError, OSError) as exc:
+            shutil.rmtree(work, ignore_errors=True)
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return FileResponse(
+            archive, media_type="application/zip", filename="pipesight-reinspection.zip",
+            headers={"Cache-Control": "no-store"},
+            background=BackgroundTask(shutil.rmtree, work, ignore_errors=True),
+        )
+
+    @api.get("/api/videos/{video_id}/report.csv")
+    def download_report_csv(video_id: str, repo: Repository = Depends(get_repo)) -> Response:
+        video = repo.get_video(video_id)
+        if video is None:
+            raise HTTPException(status_code=404, detail="Video not found")
+        return Response(
+            build_evidence_csv(video, repo.list_events(video_id)), media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=pipesight-findings.csv", "Cache-Control": "no-store"},
+        )
 
     @api.get("/api/videos/{video_id}/report", response_model=ReportRead)
     def get_report(

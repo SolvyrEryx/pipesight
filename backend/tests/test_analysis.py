@@ -15,6 +15,7 @@ from app.analysis.event_engine import group_detections_into_events
 from app.analysis.model_registry import (
     DEFAULT_MODEL_ID,
     HYBRID_MODEL_ID,
+    PIPESIGHT_MODEL_ID,
     PLACEHOLDER_MODEL_ID,
     ensure_model_file,
     get_model_spec,
@@ -50,7 +51,7 @@ def test_yolo_detector_requires_checkpoint(tmp_path) -> None:
 
 def test_model_registry_reports_cache_status(settings_for_models: Settings) -> None:
     specs = list_model_specs()
-    assert [spec.id for spec in specs] == [PLACEHOLDER_MODEL_ID, HYBRID_MODEL_ID]
+    assert [spec.id for spec in specs] == [PIPESIGHT_MODEL_ID, PLACEHOLDER_MODEL_ID, HYBRID_MODEL_ID]
     assert DEFAULT_MODEL_ID == PLACEHOLDER_MODEL_ID
     sewer_spec = get_model_spec("sewer-yolo26m")
     assert sewer_spec is not None

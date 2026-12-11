@@ -1,8 +1,7 @@
 import type { DamageEvent, Job } from '@/lib/types'
 import type { DamageClass } from '@/lib/data'
 
-// Ohne eigene Gewichte läuft nur der Placeholder-Detektor — siehe DATA.md.
-export const MODEL_ID = 'placeholder'
+export const MODEL_ID = process.env.NEXT_PUBLIC_MODEL_ID || 'pipesight-yolo11n'
 
 export type User = { id: string; name: string; initials: string; role: string }
 export type UserLogin = User & { password: string }
@@ -45,24 +44,28 @@ export interface Stammdaten {
 }
 
 export const DN_OPTIONS = ['DN 150', 'DN 200', 'DN 250', 'DN 300', 'DN 400', 'DN 500', 'DN 600', 'DN 800']
-export const MAT_OPTIONS = ['Beton', 'PVC', 'Steinzeug', 'Grauguss', 'Duktilguss', 'PP', 'GFK']
+export const MAT_OPTIONS = ['Concrete', 'PVC', 'Vitrified clay', 'Cast iron', 'Ductile iron', 'PP', 'GRP']
 
 export const USERS: UserLogin[] = [
-  { id: 'MW-001', name: 'M. Weber', initials: 'MW', role: 'Techniker', password: '123456' },
-  { id: 'KM-002', name: 'K. Müller', initials: 'KM', role: 'Inspektor', password: '123456' },
-  { id: 'TS-003', name: 'T. Schmidt', initials: 'TS', role: 'Prüfer', password: '123456' },
+  { id: 'MW-001', name: 'M. Weber', initials: 'MW', role: 'Technician', password: '123456' },
+  { id: 'KM-002', name: 'K. Müller', initials: 'KM', role: 'Inspector', password: '123456' },
+  { id: 'TS-003', name: 'T. Schmidt', initials: 'TS', role: 'Reviewer', password: '123456' },
 ]
 
 export const DAMAGE: Record<DamageClass, { code: string; name: string }> = {
-  crack: { code: 'BAB', name: 'Riss' },
-  joint_fault: { code: 'BAD', name: 'Fugenfehler' },
-  deposit: { code: 'BAG', name: 'Ablagerung' },
-  roots: { code: 'BAE', name: 'Wurzeleinwuchs' },
-  connection_defect: { code: 'BBA', name: 'Anschluss' },
-  obstruction_or_other: { code: 'BAJ', name: 'Hindernis' },
-  pipe_end: { code: 'BAH', name: 'Rohrende' },
-  water_level: { code: 'BAK', name: 'Wasserstand' },
-  unknown: { code: 'BAX', name: 'Unbekannt' },
+  misalignment: { code: '', name: 'Misalignment' },
+  leakage: { code: '', name: 'Leakage' },
+  detachment: { code: '', name: 'Detachment' },
+  obstacle: { code: '', name: 'Obstacle' },
+  crack: { code: 'BAB', name: 'Crack' },
+  joint_fault: { code: 'BAD', name: 'Joint defect' },
+  deposit: { code: 'BAG', name: 'Deposit' },
+  roots: { code: 'BAE', name: 'Root intrusion' },
+  connection_defect: { code: 'BBA', name: 'Connection' },
+  obstruction_or_other: { code: 'BAJ', name: 'Obstruction' },
+  pipe_end: { code: 'BAH', name: 'Pipe end' },
+  water_level: { code: 'BAK', name: 'Water level' },
+  unknown: { code: 'BAX', name: 'Unknown' },
 }
 
 export const KNOWN_CLASSES = Object.keys(DAMAGE) as DamageClass[]

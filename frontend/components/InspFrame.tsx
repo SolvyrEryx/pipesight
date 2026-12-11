@@ -27,7 +27,7 @@ export default function InspFrame({ finding }: { finding: Finding }) {
       <div style={{ width: '100%', height: '100%', background: '#040710', position: 'relative', overflow: 'hidden' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          alt={`Fundbild ${finding.ty} bei ${finding.ts}`}
+          alt={`Detection frame for ${finding.ty} at ${finding.ts}`}
           src={mediaUrl(finding.snapshotUrl)}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
         />
@@ -66,7 +66,7 @@ export default function InspFrame({ finding }: { finding: Finding }) {
             </span>
           )
         })}
-        <FrameFooter finding={finding} label={`${detections.length || 1} MARKIERUNG${detections.length === 1 ? '' : 'EN'}`} />
+        <FrameFooter finding={finding} label={`${detections.length || 1} DETECTION${(detections.length || 1) === 1 ? '' : 'S'}`} />
       </div>
     )
   }
@@ -96,7 +96,7 @@ export default function InspFrame({ finding }: { finding: Finding }) {
         background: 'linear-gradient(transparent,rgba(0,0,0,0.85))', padding: '12px 16px',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
       }}>
-        <FooterContent finding={finding} label="SYNTHETISCHER FALLBACK" />
+        <FooterContent finding={finding} label="ILLUSTRATION" />
       </div>
     </div>
   )
@@ -118,7 +118,7 @@ function FooterContent({ finding, label }: { finding: Finding; label: string }) 
   return (
     <>
       <div style={{ display: 'flex', gap: 16, fontFamily: MONO, fontSize: 11, color: 'rgba(255,255,255,0.62)' }}>
-        <span>m {finding.meterKnown === false ? 'offen' : finding.m.toFixed(1)}</span>
+        <span>m {finding.meterKnown === false ? 'open' : finding.m.toFixed(1)}</span>
         <span>{finding.ts}</span>
         <span>{finding.pos}</span>
       </div>

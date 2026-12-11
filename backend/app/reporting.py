@@ -1,9 +1,64 @@
+import csv
+import io
 import json
 from typing import Any, Dict, List
 
 from app.config import Settings
 from app.repository import Repository
 from app.utils import now_iso
+
+
+def build_evidence_csv(video: Dict[str, Any], events: List[Dict[str, Any]]) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow((
+        "finding_id", "source_name", "class_name", "start_sec", "end_sec",
+        "evidence_sec", "evidence_frame", "confidence", "detection_count", "decision", "review_note",
+    ))
+    for event in events:
+        evidence_time = next(
+            (hit["timestamp_seconds"] for hit in event["snapshot_detections"]
+             if hit["event_id"] == event["id"]),
+            None,
+        )
+        writer.writerow((
+            event["id"], safe_cell(video["original_filename"]), safe_cell(event["class_name"]),
+            event["start_time_seconds"], event["end_time_seconds"],
+            evidence_time, event.get("snapshot_frame_index"),
+            event["confidence"], event["detection_count"], event["review_status"],
+            safe_cell(event.get("review_note") or ""),
+        ))
+    return "\ufeff" + output.getvalue()
+
+
+def safe_cell(value: str) -> str:
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+        return "'" + value
+    return value
+
+
+def build_reinspection_csv(
+    video: Dict[str, Any], gaps: List[Dict[str, Any]], distance_log: Dict[str, Any] | None = None,
+) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow((
+        "gap_id", "source_name", "reason", "start_sec", "end_sec",
+        "evidence_sec", "evidence_frame", "sample_count", "flagged_at",
+        "start_m", "end_m", "evidence_m", "distance_source", "pipe_id",
+    ))
+    for gap in gaps:
+        if gap["flagged_at"]:
+            writer.writerow((
+                gap["id"], safe_cell(video["original_filename"]), gap["reason"],
+                f"{gap['start_sec']:.3f}", f"{gap['end_sec']:.3f}", f"{gap['evidence_sec']:.3f}",
+                gap["evidence_frame"], gap["sample_count"], gap["flagged_at"],
+                *(f"{gap[key]:.3f}" if gap.get(key) is not None else ""
+                  for key in ("start_m", "end_m", "evidence_m")),
+                ("simulated" if distance_log["is_demo"] else "camera_log") if distance_log else "",
+                safe_cell(distance_log.get("pipe_id") or "") if distance_log else "",
+            ))
+    return "\ufeff" + output.getvalue()
 
 
 def build_report(repo: Repository, settings: Settings, video_id: str) -> Dict[str, Any]:

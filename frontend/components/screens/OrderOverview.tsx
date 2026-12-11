@@ -43,18 +43,18 @@ export default function OrderOverview({
     <div className="split fade-in">
       <aside className="sidebar glass">
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
-          <button className="btn ghost" onClick={onBack}><ArrowLeftIcon /> Zurück</button>
+          <button className="btn ghost" onClick={onBack}><ArrowLeftIcon /> Back</button>
         </div>
         <div className="sidebar-head">
-          <div className="eyebrow">VIDEOS · PRÜFAUFTRÄGE</div>
-          <h2>Auftragsübersicht</h2>
+          <div className="eyebrow">VIDEO INSPECTIONS</div>
+          <h2>Inspections</h2>
           <div className="search">
             <SearchIcon />
-            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Datei oder ID suchen..." />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search files or IDs…" />
           </div>
         </div>
         <div className="street-list">
-          {filtered.length === 0 && <div className="empty-card">Noch kein Video hochgeladen.</div>}
+          {filtered.length === 0 && <div className="empty-card">No videos uploaded yet.</div>}
           {filtered.map(street => {
             const streetFindings = findings.filter(finding => finding.street === street.id)
             const open = streetFindings.filter(finding => finding.st === 'pending' || finding.st === 'edited').length
@@ -79,20 +79,22 @@ export default function OrderOverview({
                     <span>{shortId(street.id)}</span>
                     <span className="sep">·</span>
                     <span>{street.len}</span>
-                    <span className="sep">·</span>
-                    <span className="status">
+                    {(street.location?.label || street.location?.address || hasLocation(street)) && <>
+                      <span className="sep">·</span>
+                      <span className="status">
                       <i className={`dot ${street.location?.status ?? 'missing'}`} />
                       {street.location?.label ?? locationStatusLabel(street.location)}
-                    </span>
+                      </span>
+                    </>}
                   </div>
                 </div>
                 <span className={`badge-mini${(job?.status === 'running' || job?.status === 'queued') ? ' running' : ''}`}>
-                  {job?.status === 'running' || job?.status === 'queued' ? `${job.progress}%` : `${open} OFFEN`}
+                  {job?.status === 'running' || job?.status === 'queued' ? `${job.progress}%` : `${open} OPEN`}
                 </span>
                 <button
                   type="button"
                   className="street-row-open"
-                  aria-label={`${street.n} öffnen`}
+                  aria-label={`${street.n} open`}
                   onClick={(event) => { event.stopPropagation(); onOpen(street) }}
                 >
                   <ChevronRightIcon />
@@ -118,12 +120,11 @@ export default function OrderOverview({
                   <button
                     className="btn berry"
                     onClick={() => onOpen(active)}
-                    disabled={activeOpen === 0}
                   >
                     <PlaySmallIcon />
-                    Befunde validieren
+                    Review findings
                     <span className="mono" style={{ fontSize: 11, opacity: 0.7, marginLeft: 6 }}>
-                      {activeOpen} OFFEN
+                      {activeOpen} OPEN
                     </span>
                   </button>
                 )
@@ -153,7 +154,7 @@ export default function OrderOverview({
             </div>
           </>
         ) : (
-          <EmptyState title="Keine Aufträge" text="Lade ein echtes Video hoch, um einen Prüfauftrag anzulegen." />
+          <EmptyState title="No inspections" text="Upload a sewer camera video to create an inspection." />
         )}
       </section>
     </div>
@@ -177,6 +178,7 @@ function VideoLocationMap({
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Map<string, MapLibreMarker>>(new Map())
   const located = useMemo(() => streets.filter(hasLocation), [streets])
+  const hasLocated = located.length > 0
   const activeLocated = hasLocation(active)
 
   useEffect(() => {
@@ -201,7 +203,7 @@ function VideoLocationMap({
       mapRef.current?.remove()
       mapRef.current = null
     }
-  }, [active.location, activeLocated])
+  }, [active.location, activeLocated, hasLocated])
 
   useEffect(() => {
     const map = mapRef.current
@@ -217,7 +219,7 @@ function VideoLocationMap({
       element.type = 'button'
       element.className = `video-map-marker ${location.status === 'suggested' ? 'suggested' : 'confirmed'}${open > 0 ? ' has-open' : ''}${street.id === active.id ? ' active' : ''}`
       element.textContent = String(streetFindings.length)
-      element.setAttribute('aria-label', `${street.n} auf Karte auswählen, ${open} offene Befunde`)
+      element.setAttribute('aria-label', `${street.n} on the map with ${open} open findings`)
       element.addEventListener('click', () => onSelect(street))
       const marker = new maplibregl.Marker({ element, anchor: 'center' })
         .setLngLat([location.longitude!, location.latitude!])
@@ -254,26 +256,29 @@ function VideoLocationMap({
 
   return (
     <div className="video-map-shell">
-      <div ref={containerRef} className="video-map-canvas" />
-      {located.length === 0 && (
-        <div className="video-map-empty">
-          <strong>Keine bestätigten Koordinaten</strong>
-          <span>Standort speichern oder OCR-Vorschlag suchen.</span>
+      {hasLocated ? <div ref={containerRef} className="video-map-canvas" /> : (
+        <div className="inspection-overview-card">
+          <h3>Inspection details</h3>
+          <p>{active.n}</p>
+          <dl>
+            <div><dt>Footage</dt><dd>{active.durationSeconds?.toFixed(1) ?? '–'} s</dd></div>
+            <div><dt>Candidate findings</dt><dd>{findings.filter(finding => finding.street === active.id).length}</dd></div>
+          </dl>
         </div>
       )}
       <button
         type="button"
         className="video-map-edit"
         onClick={onEditLocation}
-        aria-label="Standort bearbeiten"
+        aria-label={hasLocated ? 'Edit location' : 'Add map pin'}
       >
-        <PenIcon /> Standort
+        <PenIcon /> {hasLocated ? 'Location' : 'Add map pin'}
       </button>
-      <div className="video-map-legend">
-        <span><i className="confirmed" /> Bestätigt</span>
-        <span><i className="suggested" /> Vorschlag</span>
-        <span><i className="open" /> Offene Befunde</span>
-      </div>
+      {hasLocated && <div className="video-map-legend">
+        <span><i className="confirmed" /> Confirmed</span>
+        <span><i className="suggested" /> Suggestion</span>
+        <span><i className="open" /> Open findings</span>
+      </div>}
     </div>
   )
 }
@@ -318,9 +323,9 @@ function LocationEditor({
     setMessage(null)
     try {
       const video = await onSave(street.id, buildPayload('confirmed'))
-      setMessage(video.location.status === 'confirmed' ? 'Standort gespeichert.' : 'Standortdaten gespeichert, Koordinaten fehlen.')
+      setMessage(video.location.status === 'confirmed' ? 'Location saved.' : 'Location saved without coordinates.')
     } catch {
-      setMessage('Speichern fehlgeschlagen.')
+      setMessage('Could not save the location.')
     } finally {
       setBusy(null)
     }
@@ -335,9 +340,9 @@ function LocationEditor({
       setAddress(video.location.address ?? '')
       setLatitude(formatCoordinate(video.location.latitude))
       setLongitude(formatCoordinate(video.location.longitude))
-      setMessage(video.location.status === 'suggested' ? 'OCR-Vorschlag gefunden.' : 'Kein Standortvorschlag gefunden.')
+      setMessage(video.location.status === 'suggested' ? 'Location suggestion found.' : 'No location suggestion found.')
     } catch {
-      setMessage('OCR-Vorschlag fehlgeschlagen.')
+      setMessage('Location suggestion failed.')
     } finally {
       setBusy(null)
     }
@@ -355,9 +360,9 @@ function LocationEditor({
         status: 'confirmed',
         confidence: 1,
       })
-      setMessage('Vorschlag übernommen.')
+      setMessage('Suggestion applied.')
     } catch {
-      setMessage('Übernahme fehlgeschlagen.')
+      setMessage('Could not apply the suggestion.')
     } finally {
       setBusy(null)
     }
@@ -376,13 +381,13 @@ function LocationEditor({
     <aside className={`location-editor${open ? ' open' : ''}`} aria-hidden={!open}>
       <div className="location-editor-head">
         <div>
-          <div className="eyebrow">STANDORT</div>
+          <div className="eyebrow">LOCATION</div>
           <h3>{locationStatusLabel(street.location)}</h3>
         </div>
         <button
           type="button"
           className="location-editor-close"
-          aria-label="Schließen"
+          aria-label="Close"
           onClick={onClose}
         >
           <XIcon />
@@ -390,11 +395,11 @@ function LocationEditor({
       </div>
       <label>
         <span>Label</span>
-        <input value={label} onChange={event => setLabel(event.target.value)} placeholder="z.B. Beispielstraße" />
+        <input value={label} onChange={event => setLabel(event.target.value)} placeholder="e.g. Sample Road" />
       </label>
       <label>
-        <span>Adresse / Suchtext</span>
-        <input value={address} onChange={event => setAddress(event.target.value)} placeholder="Straße, Ort" />
+        <span>Address or search text</span>
+        <input value={address} onChange={event => setAddress(event.target.value)} placeholder="Street, city" />
       </label>
       <div className="location-editor-row">
         <label>
@@ -415,13 +420,13 @@ function LocationEditor({
       {message && <div className="location-message">{message}</div>}
       <div className="location-actions">
         <button className="btn ghost" onClick={suggest} disabled={busy !== null} type="button">
-          {busy === 'suggest' ? 'Suche...' : 'OCR-Vorschlag suchen'}
+          {busy === 'suggest' ? 'Searching…' : 'Suggest location from overlay'}
         </button>
         <button className="btn ghost" onClick={confirmSuggestion} disabled={!canConfirm || busy !== null} type="button">
-          {busy === 'confirm' ? 'Übernehme...' : 'Vorschlag übernehmen'}
+          {busy === 'confirm' ? 'Applying…' : 'Use suggestion'}
         </button>
         <button className="btn primary" onClick={save} disabled={busy !== null} type="button">
-          {busy === 'save' ? 'Speichert...' : 'Speichern'}
+          {busy === 'save' ? 'Saving…' : 'Save'}
         </button>
       </div>
     </aside>

@@ -1,3 +1,27 @@
+export type TimeRange = { start_sec: number; end_sec: number };
+
+export type VisibilityGap = TimeRange & {
+  id: string;
+  reason: "dark" | "blurry";
+  evidence_sec: number;
+  evidence_frame: number;
+  sample_count: number;
+  luma_p85: number;
+  sharpness: number;
+  flagged_at: string | null;
+  start_m?: number | null;
+  end_m?: number | null;
+  evidence_m?: number | null;
+};
+
+export type VisibilityScan = {
+  duration_sec: number;
+  sample_count: number;
+  coverage: TimeRange[];
+  gaps: VisibilityGap[];
+  distance_log?: { filename: string; pipe_id: string | null; is_demo: boolean; reading_count: number } | null;
+};
+
 export type Video = {
   id: string;
   original_filename: string;

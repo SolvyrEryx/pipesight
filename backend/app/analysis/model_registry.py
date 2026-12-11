@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -15,10 +16,11 @@ from app.config import Settings, project_root
 
 PLACEHOLDER_MODEL_ID = "placeholder"
 HYBRID_MODEL_ID = "sewer-hybrid-review"
+PIPESIGHT_MODEL_ID = "pipesight-yolo11n"
 # Ohne mitgelieferte Gewichte ist der deterministische Placeholder der
 # einzige Detektor, der out of the box läuft. Siehe DATA.md.
 DEFAULT_MODEL_ID = PLACEHOLDER_MODEL_ID
-PUBLIC_MODEL_IDS = (PLACEHOLDER_MODEL_ID, HYBRID_MODEL_ID)
+PUBLIC_MODEL_IDS = (PIPESIGHT_MODEL_ID, PLACEHOLDER_MODEL_ID, HYBRID_MODEL_ID)
 ISWDS_REPO_ID = "mogurlu/Istanbul_Sewer_Defect_Dataset_ISWDS_Models"
 ISWDS_LICENSE = "Fair Non-Commercial Research License"
 ISWDS_SOURCE_URL = f"https://huggingface.co/{ISWDS_REPO_ID}"
@@ -56,6 +58,19 @@ class ModelSpec:
 
 
 MODEL_SPECS: Dict[str, ModelSpec] = {
+    PIPESIGHT_MODEL_ID: ModelSpec(
+        id=PIPESIGHT_MODEL_ID,
+        label="PipeSight YOLO11n",
+        architecture="YOLO11n PT",
+        source="local sewer proof of concept",
+        source_url="",
+        license="Local checkpoint with separate dataset terms",
+        detector_type="ultralytics-yolo",
+        local_path="../runs/sewer-demo/weights/best.pt",
+        classes=("misalignment", "crack", "tree roots", "leakage", "detachment", "obstacle"),
+        image_size=416,
+        description="PipeSight detector trained on a grouped subset of sewer CCTV stills.",
+    ),
     PLACEHOLDER_MODEL_ID: ModelSpec(
         id=PLACEHOLDER_MODEL_ID,
         label="Placeholder Detector",
@@ -166,6 +181,8 @@ def get_public_model_spec(model_id: str) -> Optional[ModelSpec]:
 
 
 def model_cache_path(settings: Settings, spec: ModelSpec) -> Optional[Path]:
+    if spec.id == PIPESIGHT_MODEL_ID and (checkpoint := os.getenv("PIPESIGHT_MODEL_PATH")):
+        return Path(checkpoint).resolve()
     if spec.local_path is not None:
         return (project_root() / spec.local_path).resolve()
     if spec.filename is None:
@@ -244,7 +261,10 @@ def build_detector(model_id: str, settings: Settings) -> DamageDetector:
     if spec.detector_type == "onnx-rtdetr":
         return OnnxRtDetrDetector(model_path, source_model=spec.id)
     if spec.detector_type == "ultralytics-yolo":
-        return YoloDetector(model_path, image_size=spec.image_size, source_model=spec.id)
+        return YoloDetector(
+            model_path, image_size=spec.image_size, source_model=spec.id,
+            device=os.getenv("PIPESIGHT_DEVICE") if spec.id == PIPESIGHT_MODEL_ID else None,
+        )
     if spec.detector_type == "routed-hybrid":
         fine_tune_path = (project_root() / SEWER_FINETUNE_YOLO26S_PATH).resolve()
         if not fine_tune_path.exists():

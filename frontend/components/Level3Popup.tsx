@@ -40,11 +40,11 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
   }
   const locationLabel = finding.videoId ? finding.videoId.slice(0, 8).toUpperCase() : finding.street
   const details: [string, string][] = [
-    ['Position', finding.meterKnown === false ? 'm offen' : `${finding.m.toFixed(1)} m`],
-    ['Zeitstempel', finding.ts],
-    ['Lage im Querschnitt', finding.pos],
-    ['Schweregrad', finding.sv ? `${finding.sv} / 5` : 'Stufe -'],
-    ['Schadensklasse', finding.ty],
+    ['Distance', finding.meterKnown === false ? 'Unknown' : `${finding.m.toFixed(1)} m`],
+    ['Timestamp', finding.ts],
+    ['Position in the pipe', finding.pos],
+    ['Severity', finding.sv ? `${finding.sv} / 5` : 'Unrated'],
+    ['Defect class', finding.ty],
   ]
 
   return (
@@ -85,11 +85,11 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
               <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--accent)', fontFamily: MONO, letterSpacing: '-0.01em' }}>{finding.id}</div>
             </div>
             <span className="chip">{sl(status)}</span>
-            <span className="chip accent">{finding.cf}% Konfidenz</span>
+            <span className="chip accent">{finding.cf}% Confidence</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: MONO }}>{idx + 1} / {allFindings.length}</span>
-            <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--bg-2)',
+            <button onClick={onClose} aria-label="Close finding" style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--bg-2)',
               border: '1px solid var(--line)', color: 'var(--text-1)', fontSize: 18, cursor: 'pointer',
               display: 'grid', placeItems: 'center', lineHeight: 1 }}>×</button>
           </div>
@@ -103,12 +103,12 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
                 <FindingVideoFrame finding={finding} onBackToImage={() => setShowVideo(false)} />
               ) : (
                 <div
-                  aria-label={canOpenVideo ? `Video bei ${finding.ts} öffnen` : undefined}
+                  aria-label={canOpenVideo ? `Play video at ${finding.ts}` : undefined}
                   onClick={openVideo}
                   onKeyDown={handleFrameKeyDown}
                   role={canOpenVideo ? 'button' : undefined}
                   tabIndex={canOpenVideo ? 0 : undefined}
-                  title={canOpenVideo ? `Video bei ${finding.ts} öffnen` : undefined}
+                  title={canOpenVideo ? `Play video at ${finding.ts}` : undefined}
                   style={{ width: '100%', height: '100%', cursor: canOpenVideo ? 'pointer' : 'default', position: 'relative' }}
                 >
                   <InspFrame finding={finding}/>
@@ -127,8 +127,8 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
               display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
               flexShrink: 0, background: 'var(--bg-1)' }}>
               <div style={{ display: 'flex', gap: 8 }}>
-                <Btn disabled={idx === 0} onClick={() => go(-1)} style={{ padding: '7px 12px' }}>← Zurück</Btn>
-                <Btn disabled={idx === allFindings.length - 1} onClick={() => go(1)} style={{ padding: '7px 12px' }}>Weiter →</Btn>
+                <Btn disabled={idx === 0} onClick={() => go(-1)} style={{ padding: '7px 12px' }}>← Back</Btn>
+                <Btn disabled={idx === allFindings.length - 1} onClick={() => go(1)} style={{ padding: '7px 12px' }}>Next →</Btn>
               </div>
             </div>
           </div>
@@ -137,7 +137,7 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
           <div style={{ flex: '0 0 380px', maxWidth: '42%', minWidth: 300, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg-0)' }}>
             <div style={{ padding: '12px 16px', flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
               <div style={{ fontFamily: MONO, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
-                color: 'var(--text-3)', marginBottom: 8 }}>Befunddaten</div>
+                color: 'var(--text-3)', marginBottom: 8 }}>Finding details</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                 {details.map(([label, val]) => (
                   <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -150,16 +150,16 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   gap: 10, paddingBottom: 7, borderBottom: '1px solid var(--line)' }}>
                   <span style={{ fontFamily: MONO, fontSize: 11, letterSpacing: '0.12em',
-                    textTransform: 'uppercase', color: 'var(--text-3)' }}>KI-Konfidenz</span>
+                    textTransform: 'uppercase', color: 'var(--text-3)' }}>Model confidence</span>
                   <Badge c={cc(finding.cf) as 'green'|'yellow'|'red'}>{finding.cf}%</Badge>
                 </div>
               </div>
               <div style={{ marginTop: 12 }}>
                 <div style={{ fontFamily: MONO, fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase',
-                  color: 'var(--text-3)', marginBottom: 6 }}>Prüfnotiz</div>
+                  color: 'var(--text-3)', marginBottom: 6 }}>Review note</div>
                 <textarea
                   className="sdm-input"
-                  placeholder="Anmerkungen zur Validierung..."
+                  placeholder="Add a review note…"
                   value={note}
                   rows={2}
                   onChange={event => setNote(event.target.value)}
@@ -172,17 +172,17 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
             {/* Actions */}
             <div style={{ padding: '10px 16px', borderTop: '1px solid var(--line)', background: 'var(--bg-1)',
               display: 'flex', flexDirection: 'column', gap: 7, flexShrink: 0 }}>
-              <div style={{ fontFamily: MONO, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--text-3)' }}>Bewertung</div>
+              <div style={{ fontFamily: MONO, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--text-3)' }}>Decision</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <Btn aria-label="Befund bestätigen" color="green" outline={status !== 'accepted'} onClick={accept} disabled={status === 'accepted'}
+                <Btn aria-label="Confirm finding" color="green" outline={status !== 'accepted'} onClick={accept} disabled={status === 'accepted'}
                   style={{ flex: 1, justifyContent: 'center', fontFamily: MONO, fontSize: 12, letterSpacing: '0.10em', textTransform: 'uppercase', padding: '7px 10px' }}>
                   <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l4 4L19 6"/></svg>
-                  Bestätigen
+                  Confirm
                 </Btn>
-                <Btn aria-label="Befund ablehnen" color="red" outline={status !== 'rejected'} onClick={reject} disabled={status === 'rejected'}
+                <Btn aria-label="Reject finding" color="red" outline={status !== 'rejected'} onClick={reject} disabled={status === 'rejected'}
                   style={{ flex: 1, justifyContent: 'center', fontFamily: MONO, fontSize: 12, letterSpacing: '0.10em', textTransform: 'uppercase', padding: '7px 10px' }}>
                   <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                  Ablehnen
+                  Reject
                 </Btn>
               </div>
               <div style={{ position: 'relative' }}>
@@ -194,7 +194,7 @@ export default function Level3Popup({ finding: initF, allFindings, onClose, onUp
                 >
                   {newClass
                     ? <span style={{ fontFamily: MONO, fontSize: 13 }}>{newClass}</span>
-                    : <span className="cls-btn-placeholder" style={{ fontFamily: MONO, fontSize: 13 }}>Andere Klasse zuweisen...</span>
+                    : <span className="cls-btn-placeholder" style={{ fontFamily: MONO, fontSize: 13 }}>Choose another class…</span>
                   }
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, color: 'var(--text-3)' }}>
                     <path d="M6 9l6 6 6-6"/>
@@ -238,13 +238,27 @@ function FindingVideoFrame({ finding, onBackToImage }: { finding: Finding; onBac
   useEffect(() => {
     const video = videoRef.current
     if (!video || finding.startSeconds == null) return
+    const start = Math.max(0, finding.startSeconds - 0.75)
+    const end = (finding.endSeconds ?? finding.startSeconds) + 0.75
     const seek = () => {
-      video.currentTime = Math.max(0, finding.startSeconds ?? 0)
+      video.currentTime = start
+    }
+    const pauseAtEnd = () => {
+      if (video.currentTime >= end) video.pause()
+    }
+    const restartExcerpt = () => {
+      if (video.currentTime < start || video.currentTime >= end) seek()
     }
     video.addEventListener('loadedmetadata', seek)
+    video.addEventListener('timeupdate', pauseAtEnd)
+    video.addEventListener('play', restartExcerpt)
     if (video.readyState >= 1) seek()
-    return () => video.removeEventListener('loadedmetadata', seek)
-  }, [finding.id, finding.startSeconds])
+    return () => {
+      video.removeEventListener('loadedmetadata', seek)
+      video.removeEventListener('timeupdate', pauseAtEnd)
+      video.removeEventListener('play', restartExcerpt)
+    }
+  }, [finding.id, finding.startSeconds, finding.endSeconds])
 
   return (
     <div style={{ width: '100%', height: '100%', background: '#030508', position: 'relative', overflow: 'hidden' }}>
@@ -258,7 +272,7 @@ function FindingVideoFrame({ finding, onBackToImage }: { finding: Finding; onBac
         />
       ) : (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,0.66)', fontFamily: MONO, fontSize: 12 }}>
-          Videoquelle nicht verfügbar
+          Source video unavailable
         </div>
       )}
       <button
@@ -271,7 +285,7 @@ function FindingVideoFrame({ finding, onBackToImage }: { finding: Finding; onBac
           fontFamily: MONO, fontSize: 11, cursor: 'pointer',
         }}
       >
-        Bild
+        Show frame
       </button>
     </div>
   )

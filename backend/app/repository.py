@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+from app.camera_distance import attach_gap_distances
 from app.utils import now_iso
 
 
@@ -163,6 +164,42 @@ class Repository:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS visibility_scans (
+                    video_id TEXT PRIMARY KEY REFERENCES videos(id) ON DELETE CASCADE,
+                    duration_sec REAL NOT NULL,
+                    sample_count INTEGER NOT NULL,
+                    coverage_json TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS visibility_gaps (
+                    id TEXT PRIMARY KEY,
+                    video_id TEXT NOT NULL REFERENCES visibility_scans(video_id) ON DELETE CASCADE,
+                    reason TEXT NOT NULL CHECK (reason IN ('dark', 'blurry')),
+                    start_sec REAL NOT NULL,
+                    end_sec REAL NOT NULL,
+                    evidence_sec REAL NOT NULL,
+                    evidence_frame INTEGER NOT NULL,
+                    sample_count INTEGER NOT NULL,
+                    luma_p85 REAL NOT NULL,
+                    sharpness REAL NOT NULL,
+                    flagged_at TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_visibility_gaps_video ON visibility_gaps(video_id);
+                CREATE TABLE IF NOT EXISTS camera_distance_logs (
+                    video_id TEXT PRIMARY KEY REFERENCES videos(id) ON DELETE CASCADE,
+                    filename TEXT NOT NULL,
+                    pipe_id TEXT,
+                    is_demo INTEGER NOT NULL CHECK (is_demo IN (0, 1)),
+                    readings_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS repeat_pass_reviews (
+                    gap_id TEXT NOT NULL,
+                    repeat_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+                    fingerprint TEXT NOT NULL,
+                    verified_at TEXT NOT NULL,
+                    PRIMARY KEY (gap_id, repeat_id)
+                );
                 CREATE INDEX IF NOT EXISTS idx_jobs_video_id ON jobs(video_id);
                 CREATE INDEX IF NOT EXISTS idx_events_video_id ON events(video_id);
                 CREATE INDEX IF NOT EXISTS idx_detections_video_id ON detections(video_id);
@@ -527,6 +564,8 @@ class Repository:
         self,
         video_id: str,
         events: Iterable[Dict[str, Any]],
+        *,
+        visibility: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
         now = now_iso()
         created_events: List[Dict[str, Any]] = []
@@ -609,7 +648,123 @@ class Repository:
                         ),
                     )
                 created_events.append({"id": event_id})
+            if visibility is not None:
+                self._save_visibility(conn, video_id, visibility)
         return self.list_events(video_id)
+
+    @staticmethod
+    def _save_visibility(conn: sqlite3.Connection, video_id: str, scan: Dict[str, Any]) -> None:
+        previous = {
+            row["id"]: row["flagged_at"] for row in conn.execute(
+                "SELECT id, flagged_at FROM visibility_gaps WHERE video_id = ?", (video_id,),
+            )
+        }
+        conn.execute(
+            """
+            INSERT INTO visibility_scans VALUES (?, ?, ?, ?)
+            ON CONFLICT(video_id) DO UPDATE SET duration_sec = excluded.duration_sec,
+                sample_count = excluded.sample_count, coverage_json = excluded.coverage_json
+            """,
+            (video_id, scan["duration_sec"], scan["sample_count"], json.dumps(scan["coverage"])),
+        )
+        conn.execute("DELETE FROM visibility_gaps WHERE video_id = ?", (video_id,))
+        for gap in scan["gaps"]:
+            key = f"{video_id}:{gap['reason']}:{gap['start_sec']:.3f}:{gap['end_sec']:.3f}"
+            gap_id = str(uuid.uuid5(uuid.NAMESPACE_URL, key))
+            conn.execute(
+                """
+                INSERT INTO visibility_gaps (id, video_id, reason, start_sec, end_sec,
+                    evidence_sec, evidence_frame, sample_count, luma_p85, sharpness, flagged_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (gap_id, video_id, gap["reason"], gap["start_sec"], gap["end_sec"],
+                 gap["evidence_sec"], gap["evidence_frame"], gap["sample_count"],
+                 gap["luma_p85"], gap["sharpness"], previous.get(gap_id)),
+            )
+
+    def get_visibility(self, video_id: str) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            conn.execute("BEGIN")
+            row = conn.execute(
+                "SELECT * FROM visibility_scans WHERE video_id = ?", (video_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            scan = dict(row)
+            scan["coverage"] = json.loads(scan.pop("coverage_json"))
+            scan["gaps"] = [dict(gap) for gap in conn.execute(
+                "SELECT * FROM visibility_gaps WHERE video_id = ? ORDER BY start_sec", (video_id,),
+            )]
+            log = conn.execute(
+                "SELECT filename, pipe_id, is_demo, readings_json FROM camera_distance_logs WHERE video_id = ?",
+                (video_id,),
+            ).fetchone()
+            if log:
+                scan["distance_log"] = {
+                    "filename": log["filename"], "pipe_id": log["pipe_id"], "is_demo": bool(log["is_demo"]),
+                    "readings": json.loads(log["readings_json"]),
+                }
+                scan["distance_log"]["reading_count"] = len(scan["distance_log"]["readings"])
+        return attach_gap_distances(scan)
+
+    def repeat_candidates(self, video_id):
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT v.id, v.original_filename, v.stored_filename, v.preview_filename
+                FROM camera_distance_logs source JOIN camera_distance_logs other
+                  ON source.pipe_id = other.pipe_id COLLATE NOCASE AND source.is_demo = other.is_demo
+                JOIN visibility_scans s ON s.video_id = other.video_id
+                JOIN videos v ON v.id = other.video_id
+                WHERE source.video_id = ? AND other.video_id != ? AND source.pipe_id != ''
+                ORDER BY v.created_at DESC
+                """,
+                (video_id, video_id),
+            ).fetchall()
+        return [{
+            "id": row["id"], "name": row["original_filename"],
+            "video_url": f"/files/uploads/{row['preview_filename'] or row['stored_filename']}",
+        } for row in rows]
+
+    def repeat_review(self, gap_id, repeat_id, fingerprint, verify=False):
+        with self._connect() as conn:
+            if verify:
+                conn.execute(
+                    "INSERT OR REPLACE INTO repeat_pass_reviews VALUES (?, ?, ?, ?)",
+                    (gap_id, repeat_id, fingerprint, now_iso()),
+                )
+            row = conn.execute(
+                "SELECT verified_at FROM repeat_pass_reviews WHERE gap_id=? AND repeat_id=? AND fingerprint=?",
+                (gap_id, repeat_id, fingerprint),
+            ).fetchone()
+        return row["verified_at"] if row else None
+
+    def store_distance_log(
+        self, video_id: str, filename: str, pipe_id: Optional[str], is_demo: bool, readings: List[List[float]],
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO camera_distance_logs (video_id, filename, pipe_id, is_demo, readings_json)
+                VALUES (?, ?, ?, ?, ?) ON CONFLICT(video_id) DO UPDATE SET filename = excluded.filename,
+                    pipe_id = excluded.pipe_id, is_demo = excluded.is_demo, readings_json = excluded.readings_json
+                """,
+                (video_id, filename, pipe_id, is_demo, json.dumps(readings)),
+            )
+
+    def flag_visibility_gap(
+        self, video_id: str, gap_id: str, flagged: bool,
+    ) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                UPDATE visibility_gaps
+                SET flagged_at = CASE WHEN ? THEN COALESCE(flagged_at, ?) ELSE NULL END
+                WHERE video_id = ? AND id = ? RETURNING *
+                """,
+                (flagged, now_iso(), video_id, gap_id),
+            ).fetchone()
+        return dict(row) if row else None
 
     def list_events(self, video_id: str) -> List[Dict[str, Any]]:
         with self._connect() as conn:
@@ -661,7 +816,7 @@ class Repository:
     def update_event_review(
         self,
         event_id: str,
-        status: str,
+        status: Optional[str],
         note: Optional[str],
         class_name: Optional[str] = None,
         confidence: Optional[float] = None,
@@ -669,7 +824,7 @@ class Repository:
         resolve_reminder: bool = False,
     ) -> Optional[Dict[str, Any]]:
         allowed_statuses = {"pending", "accepted", "edited", "rejected"}
-        if status not in allowed_statuses:
+        if status is not None and status not in allowed_statuses:
             raise ValueError("Invalid review status")
         current = self.get_event(event_id)
         if current is None:
@@ -695,7 +850,7 @@ class Repository:
             conn.execute(
                 """
                 UPDATE events
-                SET review_status = ?, review_note = ?, class_name = ?,
+                SET review_status = COALESCE(?, review_status), review_note = ?, class_name = ?,
                     confidence = ?, reminder_due_at = ?, reminder_created_at = ?,
                     reminder_resolved_at = ?, updated_at = ?
                 WHERE id = ?
@@ -715,9 +870,9 @@ class Repository:
             conn.execute(
                 """
                 INSERT INTO reviews (id, event_id, status, note, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                SELECT ?, id, review_status, ?, ? FROM events WHERE id = ?
                 """,
-                (str(uuid.uuid4()), event_id, status, note, now),
+                (str(uuid.uuid4()), note, now, event_id),
             )
         return self.get_event(event_id)
 

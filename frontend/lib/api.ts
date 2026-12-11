@@ -1,4 +1,4 @@
-import type { DamageEvent, Job, ModelOption, Report, Video, VideoLocationUpdate } from "@/lib/types";
+import type { DamageEvent, Job, ModelOption, Report, Video, VideoLocationUpdate, VisibilityGap, VisibilityScan } from "@/lib/types";
 
 export type UploadVideoMetadata = {
   meterStart?: string;
@@ -150,9 +150,25 @@ export async function getEvents(videoId: string): Promise<DamageEvent[]> {
   return request<DamageEvent[]>(`/api/videos/${videoId}/events`);
 }
 
+export function getVisibility(videoId: string, signal?: AbortSignal): Promise<VisibilityScan | null> {
+  return request<VisibilityScan | null>(`/api/videos/${videoId}/visibility`, { signal });
+}
+
+export function importDistanceLog(videoId: string, form: FormData): Promise<VisibilityScan | null> {
+  return request<VisibilityScan | null>(`/api/videos/${videoId}/distance-log`, { method: "POST", body: form });
+}
+
+export function flagVisibilityGap(videoId: string, gap: VisibilityGap): Promise<VisibilityGap> {
+  return request<VisibilityGap>(`/api/videos/${videoId}/visibility/${gap.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ flagged: !gap.flagged_at }),
+  });
+}
+
 export async function reviewEvent(
   eventId: string,
-  status: DamageEvent["review_status"],
+  status: DamageEvent["review_status"] | undefined,
   note?: string,
   options?: {
     reminderDueAt?: string;

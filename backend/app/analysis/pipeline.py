@@ -6,9 +6,10 @@ import cv2
 
 from app import overlay as overlay_service
 from app.analysis.detectors import DamageDetector
-from app.analysis.event_engine import group_detections_into_events
-from app.analysis.model_registry import DEFAULT_MODEL_ID, build_detector, get_model_spec
+from app.analysis.event_engine import group_detections_into_events, group_spatial_detections
+from app.analysis.model_registry import DEFAULT_MODEL_ID, PIPESIGHT_MODEL_ID, build_detector, get_model_spec
 from app.analysis.video import probe_video, sampled_frames
+from app.analysis.visibility import measure_visibility, summarize_visibility
 from app.config import Settings
 from app.repository import Repository
 
@@ -41,6 +42,7 @@ def run_pipeline(
     frame_dir.mkdir(parents=True, exist_ok=True)
 
     detections: List[Dict[str, Any]] = []
+    visibility_samples = []
     processed_frames = 0
     target_frames = _target_frame_count(video, settings)
     for frame_index, timestamp, frame in sampled_frames(
@@ -51,6 +53,7 @@ def run_pipeline(
     ):
         frame_path = frame_dir / f"{frame_index:08d}.jpg"
         cv2.imwrite(str(frame_path), frame)
+        visibility_samples.append(measure_visibility(frame, frame_index, timestamp))
         meter = _meter_for_timestamp(video, timestamp)
         context = {
             "video_id": video["id"],
@@ -84,9 +87,15 @@ def run_pipeline(
         raise ValueError("No frames could be sampled from the uploaded video")
 
     repo.update_job(job_id, progress=90, message="Grouping detections into events")
-    events = group_detections_into_events(detections)
+    if model_id == PIPESIGHT_MODEL_ID:
+        events = group_spatial_detections(detections)
+    else:
+        events = group_detections_into_events(detections)
     _attach_event_overlay_metadata(events, frame_dir)
-    saved_events = repo.replace_analysis_results(video["id"], events)
+    visibility = summarize_visibility(
+        visibility_samples, video.get("duration_seconds"), settings.analysis_sample_fps,
+    )
+    saved_events = repo.replace_analysis_results(video["id"], events, visibility=visibility)
     repo.update_job(job_id, progress=95, message=f"Stored {len(saved_events)} events")
     return saved_events
 

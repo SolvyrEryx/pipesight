@@ -18,6 +18,10 @@ const DAMAGE_CHART_COLORS: Record<Finding['ty'], string> = {
   obstruction_or_other: '#526176',
   pipe_end: '#7A8699',
   water_level: '#0891B2',
+  misalignment: '#7339B1',
+  leakage: '#007DA7',
+  detachment: '#AF5913',
+  obstacle: '#516C30',
   unknown: '#A3ADBC',
 }
 
@@ -125,32 +129,32 @@ export default function StatsPage({
     .slice(0, 6)
   const confidenceBins = [
     { label: 'Hoch >= 80%', count: findings.filter(finding => finding.cf >= 80).length, tone: 'ok' },
-    { label: 'Mittel 50-79%', count: findings.filter(finding => finding.cf >= 50 && finding.cf < 80).length, tone: 'warn' },
-    { label: 'Gering < 50%', count: findings.filter(finding => finding.cf < 50).length, tone: 'danger' },
+    { label: 'Medium 50–79%', count: findings.filter(finding => finding.cf >= 50 && finding.cf < 80).length, tone: 'warn' },
+    { label: 'Low < 50%', count: findings.filter(finding => finding.cf < 50).length, tone: 'danger' },
   ]
   const maxConfidenceBin = Math.max(...confidenceBins.map(bin => bin.count), 1)
 
   return (
     <div className="page-full fade-in">
       <div className="page-header">
-        <button className="btn ghost" onClick={onBack}><ArrowLeftIcon /> Zurück</button>
+        <button className="btn ghost" onClick={onBack}><ArrowLeftIcon /> Back</button>
         <div>
-          <div className="eyebrow">ANALYTIK · AUSWERTUNG</div>
-          <h2>Statistiken</h2>
+          <div className="eyebrow">INSPECTION ANALYTICS</div>
+          <h2>Analytics</h2>
         </div>
       </div>
       <div className="stats-grid">
-        <StatBox label="Befunde gesamt" value={String(total)} />
-        <StatBox label="Review-Präzision" value={`${precision}%`} />
-        <StatBox label="Bestätigt" value={String(accepted)} />
-        <StatBox label="Abgelehnt" value={String(rejected)} />
+        <StatBox label="Total findings" value={String(total)} />
+        <StatBox label="Reviewer acceptance rate" value={`${precision}%`} />
+        <StatBox label="Confirmed" value={String(accepted)} />
+        <StatBox label="Rejected" value={String(rejected)} />
       </div>
       <div className="technician-grid">
         <section className="glass technician-panel technician-panel-wide">
           <div className="analytics-panel-heading">
-            <h3>Rohr-Streckenprofil</h3>
+            <h3>Pipe inspection timeline</h3>
           </div>
-          {byStreet.length === 0 && <EmptyState title="Kein Profil" text="Nach Upload und Analyse entsteht hier die Rohrstrecke." />}
+          {byStreet.length === 0 && <EmptyState title="No profile" text="Scan a video to see its inspection timeline." />}
           {visibleStreetProfiles.map(street => (
             <PipeProfile key={street.id} street={street} findings={findings.filter(finding => finding.street === street.id)} />
           ))}
@@ -162,7 +166,7 @@ export default function StatsPage({
                 type="button"
               >
                 <ChevronRightIcon />
-                <span>Mehr anzeigen</span>
+                <span>Show more</span>
                 <em>{hiddenProfileCount}</em>
               </button>
             </div>
@@ -170,17 +174,17 @@ export default function StatsPage({
         </section>
         <section className="glass technician-panel">
           <div className="analytics-panel-heading">
-            <h3>Wartungsprioritäten</h3>
-            <span>Prüfreihenfolge</span>
+            <h3>Maintenance priorities</h3>
+            <span>Review order</span>
           </div>
-          {priorityFindings.length === 0 && <EmptyState title="Keine Prioritäten" text="Bestätige oder prüfe Befunde, um Prioritäten zu sehen." />}
+          {priorityFindings.length === 0 && <EmptyState title="No priorities" text="Review findings to see maintenance priorities." />}
           {priorityFindings.map(({ finding, score }) => {
             const damage = DAMAGE[finding.ty]
             return (
               <div key={finding.id} className="priority-row">
                 <div>
                   <strong>{damage.name}</strong>
-                  <span>{finding.meterKnown === false ? finding.ts : `m ${finding.m.toFixed(1)}`} · {finding.cf}% KI · {statusLabel(finding.st)}</span>
+                  <span>{finding.meterKnown === false ? finding.ts : `m ${finding.m.toFixed(1)}`} · {finding.cf}% confidence · {statusLabel(finding.st)}</span>
                 </div>
                 <em>{score}</em>
               </div>
@@ -191,21 +195,21 @@ export default function StatsPage({
       <div className="analytics-grid">
         <section className="glass analytics-panel analytics-panel-compact stats-damage-panel">
           <div className="analytics-panel-heading">
-            <h3>Schadensklassen-Verteilung</h3>
-            {distributionTotal > 0 && <span>{distributionTotal} Befunde</span>}
+            <h3>Findings by defect type</h3>
+            {distributionTotal > 0 && <span>{distributionTotal} Findings</span>}
           </div>
-          {byType.length === 0 && <EmptyState title="Noch keine Befunde" text="Starte eine Analyse, um Verteilungen zu sehen." />}
+          {byType.length === 0 && <EmptyState title="No findings yet" text="Run a scan to see the distribution." />}
           {damageDistribution.length > 0 && (
             <div className="stats-donut-layout">
               <div
                 className="stats-donut"
                 role="img"
-                aria-label={`Schadensklassen-Verteilung: ${damageDistribution.map(row => `${row.name} ${row.count}`).join(', ')}`}
+                aria-label={`Findings by defect type: ${damageDistribution.map(row => `${row.name} ${row.count}`).join(', ')}`}
                 style={{ background: damageChartBackground }}
               >
                 <div className="stats-donut-core">
                   <strong>{distributionTotal}</strong>
-                  <span>Befunde</span>
+                  <span>Findings</span>
                 </div>
               </div>
               <div className="stats-donut-legend">
@@ -225,15 +229,15 @@ export default function StatsPage({
         <div className="analytics-side">
           <section className="glass analytics-panel analytics-panel-compact">
             <div className="analytics-panel-heading stats-map-heading">
-              <h3>Straßen-Übersicht</h3>
+              <h3>Inspection map</h3>
               <div className="stats-map-tools">
                 <select
-                  aria-label="Schadensart filtern"
+                  aria-label="Filter by defect type"
                   className="stats-map-filter"
                   value={mapDamageFilter}
                   onChange={event => setMapDamageFilter(event.target.value as DamageFilter)}
                 >
-                  <option value="all">Alle Schadensarten</option>
+                  <option value="all">All defect types</option>
                   {byType.map(row => (
                     <option key={row.className} value={row.className}>
                       {row.name}
@@ -242,15 +246,15 @@ export default function StatsPage({
                 </select>
               </div>
             </div>
-            {mapStreets.length === 0 && <EmptyState title="Keine Treffer" text="Für diese Schadensart gibt es keine Standorte." />}
+            {mapStreets.length === 0 && <EmptyState title="No matches" text="No mapped inspections for this defect type." />}
             {mapStreets.length > 0 && <StreetDamageMap streets={mapStreets} />}
           </section>
           <section className="glass analytics-panel analytics-panel-compact">
             <div className="analytics-panel-heading">
-              <h3>KI-Konfidenz</h3>
+              <h3>Model confidence</h3>
               <span>{avgConfidence}% Ø</span>
             </div>
-            {total === 0 && <EmptyState title="Keine Konfidenzen" text="Nach der Analyse erscheinen hier KI-Konfidenzen." />}
+            {total === 0 && <EmptyState title="No confidence scores" text="Scan a video to see model confidence." />}
             {total > 0 && confidenceBins.map(bin => (
               <div key={bin.label} className="stats-confidence-row">
                 <span>{bin.label}</span>
@@ -262,7 +266,7 @@ export default function StatsPage({
             ))}
             {total > 0 && (
               <div className="analytics-average">
-                <span>Durchschnitt</span>
+                <span>Average</span>
                 <strong>{avgConfidence}%</strong>
               </div>
             )}
@@ -373,8 +377,8 @@ function StreetDamageMap({ streets }: { streets: StreetMetric[] }) {
       <div ref={containerRef} className="stats-map-canvas" />
       {locatedCount === 0 && (
         <div className="stats-map-empty">
-          <strong>Keine Standortdaten</strong>
-          <span>Speichere Koordinaten in den Prüfaufträgen.</span>
+          <strong>Inspection map</strong>
+          <span>Add coordinates to an inspection to show it on the map.</span>
         </div>
       )}
     </div>
@@ -395,16 +399,16 @@ function createStreetMapMarker(street: StreetMetric): HTMLButtonElement {
 
   const tooltip = document.createElement('div')
   tooltip.className = 'stats-map-tooltip'
-  tooltip.appendChild(markerLine(street.n, `${street.total} Befunde`, 'stats-map-tooltip-head'))
-  tooltip.appendChild(markerLine('Bestätigt', String(street.accepted)))
-  tooltip.appendChild(markerLine('Offen', String(street.open)))
-  tooltip.appendChild(markerLine('Abgelehnt', String(street.rejected)))
+  tooltip.appendChild(markerLine(street.n, `${street.total} Findings`, 'stats-map-tooltip-head'))
+  tooltip.appendChild(markerLine('Confirmed', String(street.accepted)))
+  tooltip.appendChild(markerLine('Pending', String(street.open)))
+  tooltip.appendChild(markerLine('Rejected', String(street.rejected)))
 
   const types = document.createElement('div')
   types.className = 'stats-map-tooltip-types'
   if (street.damageTypes.length === 0) {
     const empty = document.createElement('span')
-    empty.textContent = 'Keine Fehlerarten'
+    empty.textContent = 'No defect types'
     types.appendChild(empty)
   } else {
     street.damageTypes.forEach(type => {
@@ -442,10 +446,10 @@ function PipeProfile({ street, findings }: { street: StreetMetric; findings: Fin
     <div className="pipe-profile-row">
       <div className="pipe-profile-label">
         <strong>{street.n}</strong>
-        <span>{meterRange ? `${meterRange.source} ${meterRange.start.toFixed(1)}-${meterRange.end.toFixed(1)} m` : 'Zeitachse'}</span>
+        <span>{meterRange ? `${meterRange.source} ${meterRange.start.toFixed(1)}-${meterRange.end.toFixed(1)} m` : 'Timeline'}</span>
       </div>
       <div className="pipe-profile-track">
-        {profileFindings.length === 0 && <span className="pipe-profile-empty">keine Befunde</span>}
+        {profileFindings.length === 0 && <span className="pipe-profile-empty">no findings</span>}
         {profileFindings.map((finding, index) => {
           const left = profilePosition(finding, street, index, profileFindings.length, meterRange)
           return (
@@ -510,6 +514,10 @@ function priorityScore(finding: Finding): number {
     connection_defect: 24,
     deposit: 18,
     water_level: 14,
+    misalignment: 30,
+    leakage: 30,
+    detachment: 24,
+    obstacle: 28,
     pipe_end: 8,
     unknown: 12,
   }
@@ -541,8 +549,8 @@ function damageTypeConicBackground(types: StreetDamageType[], total: number): st
 function markerSummary(street: StreetMetric): string {
   const damageText = street.damageTypes.length > 0
     ? street.damageTypes.map(type => `${type.name}: ${type.count}`).join(', ')
-    : 'keine Fehlerarten'
-  return `${street.n}: ${street.total} Befunde, ${street.accepted} bestätigt, ${street.open} offen, ${street.rejected} abgelehnt, ${damageText}`
+    : 'no defect types'
+  return `${street.n}: ${street.total} Findings, ${street.accepted} confirmed, ${street.open} open, ${street.rejected} rejected, ${damageText}`
 }
 
 function damageClassColor(className: Finding['ty']): string {
@@ -555,10 +563,10 @@ function formatShare(share: number): string {
 }
 
 function statusLabel(status: Finding['st']): string {
-  if (status === 'accepted') return 'bestätigt'
-  if (status === 'rejected') return 'abgelehnt'
+  if (status === 'accepted') return 'confirmed'
+  if (status === 'rejected') return 'rejected'
   if (status === 'edited') return 'bearbeitet'
-  return 'offen'
+  return 'open'
 }
 
 function clamp(value: number): number {

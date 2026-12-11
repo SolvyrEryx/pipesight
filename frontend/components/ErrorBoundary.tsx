@@ -20,12 +20,12 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <main className="page">
           <div className="panel" style={{ marginTop: 40, maxWidth: 520 }}>
-            <h2>Ein Fehler ist aufgetreten</h2>
+            <h2>Something went wrong</h2>
             <p className="muted" style={{ marginBottom: 16 }}>
-              {error.message || "Unbekannter Fehler"}
+              {error.message || "Unknown error"}
             </p>
             <button className="primary" type="button" onClick={this.reset}>
-              Erneut versuchen
+              Try again
             </button>
           </div>
         </main>

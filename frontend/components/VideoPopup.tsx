@@ -32,7 +32,7 @@ export default function VideoPopup({ finding, onClose }: { finding: Finding; onC
       >
         <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--border)',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 500, fontSize: 14 }}>Videoausschnitt — {finding.id}</div>
+          <div style={{ fontWeight: 500, fontSize: 14 }}>Video excerpt — {finding.id}</div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <Badge style={{ fontFamily: MONO }}>{finding.ts}</Badge>
             <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'var(--muted)',
@@ -54,12 +54,12 @@ export default function VideoPopup({ finding, onClose }: { finding: Finding; onC
               <div style={{ width: 56, height: 56, background: 'var(--accent-dim)', border: '1.5px solid var(--accent)',
                 borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 22, color: 'var(--accent)' }}>▶</div>
-              <div style={{ fontSize: 12, color: '#666', fontFamily: MONO }}>Videoquelle nicht verfügbar</div>
+              <div style={{ fontSize: 12, color: '#666', fontFamily: MONO }}>Source video unavailable</div>
             </div>
           )}
         </div>
         <div style={{ padding: '14px 22px', display: 'flex', justifyContent: 'flex-end' }}>
-          <Btn onClick={onClose}>Schließen</Btn>
+          <Btn onClick={onClose}>Close</Btn>
         </div>
       </div>
     </div>

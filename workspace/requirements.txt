@@ -1,0 +1,6 @@
+# Install CUDA-compatible torch and torchvision first when training on an NVIDIA GPU.
+ultralytics==8.3.220
+streamlit==1.68.0
+Pillow>=10
+PyYAML>=6
+av==16.1.0

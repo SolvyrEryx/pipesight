@@ -56,17 +56,17 @@ export default function ArchivePage({ entries, findings, initialEntryId, onBack 
   return (
     <div className="page-full fade-in">
       <div className="page-header">
-        <button className="btn" onClick={onBack}><ArrowLeftIcon /> Zurück</button>
+        <button className="btn" onClick={onBack}><ArrowLeftIcon /> Back</button>
         <div>
-          <div className="eyebrow" style={{ marginBottom: 2 }}>INSPEKTIONEN · ABGESCHLOSSEN</div>
-          <h2>Archiv</h2>
+          <div className="eyebrow" style={{ marginBottom: 2 }}>COMPLETED INSPECTIONS</div>
+          <h2>Archive</h2>
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
           <span style={{ fontFamily: MONO, fontSize: 12, color: 'var(--text-2)' }}>
-            {entries.length} Aufträge
+            {entries.length} inspections
           </span>
           <button className="btn berry" onClick={() => exportCSV(entries, findings)}>
-            <ExportIcon /> Alle exportieren (CSV)
+            <ExportIcon /> Export all (CSV)
           </button>
         </div>
       </div>
@@ -76,12 +76,12 @@ export default function ArchivePage({ entries, findings, initialEntryId, onBack 
         <input
           value={query}
           onChange={event => setQuery(event.target.value)}
-          placeholder="Straße oder Auftrags-ID suchen…"
+          placeholder="Search street or inspection ID…"
         />
       </div>
 
       <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: MONO, letterSpacing: '0.07em', padding: '4px 4px 6px', flexShrink: 0 }}>
-        Zeile anklicken, um die Inspektion zu öffnen
+        Open a row to review its inspection
       </div>
 
       <div className="glass" style={{ overflow: 'hidden', flex: 1, minHeight: 0 }}>
@@ -89,7 +89,7 @@ export default function ArchivePage({ entries, findings, initialEntryId, onBack 
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
               <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-2)' }}>
-                {['Auftrags-ID', 'Straße', 'Datum', 'Länge', 'DN', 'Material', 'Befunde', ''].map(header => (
+                {['Inspection ID', 'Street', 'Date', 'Length', 'DN', 'Material', 'Findings', ''].map(header => (
                   <th key={header} style={archiveTH}>{header}</th>
                 ))}
               </tr>
@@ -150,7 +150,7 @@ export default function ArchivePage({ entries, findings, initialEntryId, onBack 
               })}
             </tbody>
           </table>
-          {filtered.length === 0 && <EmptyState title="Kein Treffer" text="Die Suche passt zu keinem Auftrag." />}
+          {filtered.length === 0 && <EmptyState title="No matches" text="No inspections match your search." />}
         </div>
       </div>
 
@@ -224,22 +224,22 @@ function ArchiveDetail({ entry, findings: initialFindings, onClose }: {
             <button
               onClick={onClose}
               style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--bg-2)', border: '1px solid var(--line)', color: 'var(--text-1)', fontSize: 18, cursor: 'pointer', display: 'grid', placeItems: 'center', lineHeight: 1 }}
-              aria-label="Schließen"
+              aria-label="Close"
             >×</button>
           </div>
 
           <div style={{ padding: '10px 22px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, background: 'var(--bg-1)' }}>
             <span style={{ fontSize: 11, fontFamily: MONO, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)' }}>
               {visibleFindings.length === findings.length
-                ? `${findings.length} Befunde`
-                : `${visibleFindings.length} von ${findings.length} · gefiltert`}
+                ? `${findings.length} Findings`
+                : `${visibleFindings.length} of ${findings.length} · filtered`}
             </span>
             {filter !== 'all' && (
               <button
                 onClick={() => setFilter('all')}
                 style={{ fontSize: 10, fontFamily: MONO, letterSpacing: '0.06em', color: 'var(--accent)', background: 'var(--accent-soft)', border: '1px solid var(--accent-line)', borderRadius: 5, padding: '2px 8px', cursor: 'pointer' }}
               >
-                FILTER AUFHEBEN ×
+                CLEAR FILTER ×
               </button>
             )}
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
@@ -247,28 +247,28 @@ function ArchiveDetail({ entry, findings: initialFindings, onClose }: {
                 className={`archiv-filter-btn${filter === 'accepted' ? ' archiv-filter-btn--ok' : ''}`}
                 onClick={() => toggleFilter('accepted')}
               >
-                <CheckIcon /> Bestätigt
+                <CheckIcon /> Confirmed
                 <span className="mono" style={{ fontSize: 11, opacity: 0.7, marginLeft: 2 }}>{acceptedCount}</span>
               </button>
               <button
                 className={`archiv-filter-btn${filter === 'rejected' ? ' archiv-filter-btn--danger' : ''}`}
                 onClick={() => toggleFilter('rejected')}
               >
-                <XIcon /> Abgelehnt
+                <XIcon /> Rejected
                 <span className="mono" style={{ fontSize: 11, opacity: 0.7, marginLeft: 2 }}>{rejectedCount}</span>
               </button>
               <button
                 className={`archiv-filter-btn${filter === 'all' ? ' archiv-filter-btn--primary' : ''}`}
                 onClick={() => setFilter('all')}
               >
-                Gesamt
+                Total
                 <span className="mono" style={{ fontSize: 11, opacity: 0.7, marginLeft: 2 }}>{findings.length}</span>
               </button>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: ARCHIVE_DETAIL_GRID, columnGap: 10, padding: '7px 20px', background: 'var(--bg-1)', borderBottom: '1px solid var(--line)', flexShrink: 0 }}>
-            {['', 'Code', 'Bezeichnung', 'Befund', 'Lage', 'Meter', 'KL.', 'Konfidenz', 'Status', ''].map((header, index) => (
+            {['', 'Code', 'Bezeichnung', 'Finding', 'Lage', 'Meter', 'KL.', 'Confidence', 'Status', ''].map((header, index) => (
               <span key={index} style={{ fontFamily: MONO, fontSize: 9, letterSpacing: '0.13em', textTransform: 'uppercase', color: 'var(--text-3)', fontWeight: 600 }}>
                 {header}
               </span>
@@ -278,7 +278,7 @@ function ArchiveDetail({ entry, findings: initialFindings, onClose }: {
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'var(--bg-0)' }}>
             {visibleFindings.length === 0 ? (
               <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-3)', fontFamily: MONO, fontSize: 12, letterSpacing: '0.12em' }}>
-                — KEINE EINTRÄGE —
+                — NO FINDINGS —
               </div>
             ) : visibleFindings.map(finding => {
               const damage = DAMAGE[finding.ty]
@@ -286,7 +286,7 @@ function ArchiveDetail({ entry, findings: initialFindings, onClose }: {
               const isRejected = finding.st === 'rejected'
               const cfColor = finding.cf >= 85 ? 'var(--ok)' : finding.cf >= 70 ? 'var(--warn)' : 'var(--danger)'
               const hovered = hoveredId === finding.id
-              const meterLabel = finding.meterKnown === false ? 'm offen' : `m ${finding.m.toFixed(1)}`
+              const meterLabel = finding.meterKnown === false ? 'm open' : `m ${finding.m.toFixed(1)}`
               const fIdx = finding.id.lastIndexOf('-F')
               const idTail = fIdx >= 0 ? finding.id.slice(fIdx + 1) : finding.id
               return (
@@ -344,9 +344,9 @@ function ArchiveDetail({ entry, findings: initialFindings, onClose }: {
 
           <div style={{ padding: '11px 22px', borderTop: '1px solid var(--line)', background: 'var(--bg-1)', display: 'flex', justifyContent: 'flex-end', gap: 10, flexShrink: 0 }}>
             <button className="btn ghost" onClick={() => exportCSV([entry], findings)}>
-              <ExportIcon /> CSV-Export (EN 13508-2)
+              <ExportIcon /> Download CSV
             </button>
-            <button className="btn ghost" onClick={onClose}>Schließen</button>
+            <button className="btn ghost" onClick={onClose}>Close</button>
           </div>
         </div>
       </div>

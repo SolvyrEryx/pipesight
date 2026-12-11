@@ -1,6 +1,50 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
+
+
+class TimeRange(BaseModel):
+    start_sec: float
+    end_sec: float
+
+
+class VisibilityGap(TimeRange):
+    id: str
+    reason: Literal["dark", "blurry"]
+    evidence_sec: float
+    evidence_frame: int
+    sample_count: int
+    luma_p85: float
+    sharpness: float
+    flagged_at: Optional[str]
+    start_m: Optional[float] = None
+    end_m: Optional[float] = None
+    evidence_m: Optional[float] = None
+
+
+class DistanceLogRead(BaseModel):
+    filename: str
+    pipe_id: Optional[str]
+    is_demo: bool
+    reading_count: int
+
+
+class VisibilityScan(BaseModel):
+    duration_sec: float
+    sample_count: int
+    coverage: List[TimeRange]
+    gaps: List[VisibilityGap]
+    distance_log: Optional[DistanceLogRead] = None
+
+
+class VisibilityFlag(BaseModel):
+    flagged: bool
+
+
+class RepeatPassRequest(BaseModel):
+    repeat_id: str
+    same_origin: bool
+    verify: bool = False
 
 
 class VideoLocationRead(BaseModel):
@@ -124,7 +168,7 @@ class EventRead(BaseModel):
 
 
 class ReviewUpdate(BaseModel):
-    status: str
+    status: Optional[str] = None
     note: Optional[str] = None
     class_name: Optional[str] = None
     confidence: Optional[float] = None

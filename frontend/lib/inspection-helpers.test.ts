@@ -57,7 +57,7 @@ describe('inspection upload metadata helpers', () => {
     })).toEqual({
       location: {
         mode: 'shared',
-        label: 'Aktueller Standort',
+        label: 'Current location',
         address: undefined,
         latitude: '47.999000',
         longitude: '7.842000',

@@ -50,7 +50,7 @@ export function ArtStreetList({ items }: { items: { id: string; name: string; op
             <text x={badgeX + badgeWidth / 2} y={y + 12.5} textAnchor="middle"
               fontFamily="var(--mono)" fontSize="5.5" letterSpacing="0.4"
               fill={item.open === 0 ? 'var(--ok)' : highlight ? '#ffffff' : 'var(--text-2)'}>
-              {item.open === 0 ? 'FERTIG' : `${item.open} OFFEN`}
+              {item.open === 0 ? 'COMPLETE' : `${item.open} OPEN`}
             </text>
           </g>
         )
@@ -86,7 +86,7 @@ export function ArtHistogram() {
       </defs>
       <line x1="4" y1={baseY} x2="212" y2={baseY} stroke="var(--line-2)" strokeWidth="0.6" />
       <line x1="4" y1={baseY - 26} x2="212" y2={baseY - 26} stroke="var(--line)" strokeWidth="0.4" strokeDasharray="1 1.5" />
-      <text x="6" y="10" fontFamily="var(--mono)" fontSize="5" fill="var(--text-3)" letterSpacing="0.5">VERTEILUNG · KI-KONFIDENZ</text>
+      <text x="6" y="10" fontFamily="var(--mono)" fontSize="5" fill="var(--text-3)" letterSpacing="0.5">MODEL CONFIDENCE DISTRIBUTION</text>
       {bins.map((value, index) => {
         const x = 4 + index * (barWidth + gap)
         const height = (value / max) * (baseY - top)
@@ -116,9 +116,9 @@ export function ArtArchivRows({ rows }: { rows: { id: string; name: string; date
   return (
     <svg viewBox="0 0 216 84" preserveAspectRatio="xMidYMid meet" className="tile-svg">
       <g fontFamily="var(--mono)" fontSize="5.5" fill="var(--text-3)" letterSpacing="0.4">
-        <text x="4" y="8">AUFTRAGS-ID</text>
-        <text x="88" y="8">STRASSE</text>
-        <text x="172" y="8">DATUM</text>
+        <text x="4" y="8">INSPECTION ID</text>
+        <text x="88" y="8">STREET</text>
+        <text x="172" y="8">DATE</text>
         <text x="212" y="8" textAnchor="end">DN</text>
       </g>
       <line x1="4" y1="12" x2="212" y2="12" stroke="var(--line-2)" strokeWidth="0.5" />

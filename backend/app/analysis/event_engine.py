@@ -51,3 +51,52 @@ def _finalize_event(group: Dict[str, Any]) -> Dict[str, Any]:
         "detection_count": len(detections),
         "detections": detections,
     }
+
+
+def group_spatial_detections(detections: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Associate adjacent same-class boxes once per sampled frame."""
+    from itertools import groupby
+
+    ordered = sorted(detections, key=lambda hit: (hit["timestamp_seconds"], hit["frame_index"]))
+    active: List[List[Dict[str, Any]]] = []
+    finished: List[List[Dict[str, Any]]] = []
+    for (timestamp, _), frame_hits in groupby(
+        ordered, key=lambda hit: (hit["timestamp_seconds"], hit["frame_index"]),
+    ):
+        hits = list(frame_hits)
+        previous = active
+        active = []
+        for track in previous:
+            if timestamp - track[-1]["timestamp_seconds"] <= 1.15:
+                active.append(track)
+            else:
+                finished.append(track)
+        candidates = []
+        for track_index, track in enumerate(active):
+            last = track[-1]
+            for hit_index, hit in enumerate(hits):
+                if last["class_name"] == hit["class_name"]:
+                    overlap = box_iou(last["bbox"], hit["bbox"])
+                    if overlap >= 0.25:
+                        candidates.append((-overlap, -hit["confidence"], track_index, hit_index))
+        used_tracks: set[int] = set()
+        used_hits: set[int] = set()
+        for _, _, track_index, hit_index in sorted(candidates):
+            if track_index in used_tracks or hit_index in used_hits:
+                continue
+            active[track_index].append(hits[hit_index])
+            used_tracks.add(track_index)
+            used_hits.add(hit_index)
+        active.extend([hit] for index, hit in enumerate(hits) if index not in used_hits)
+
+    tracks = sorted(finished + active, key=lambda track: track[0]["timestamp_seconds"])
+    return [_finalize_event({"class_name": track[0]["class_name"], "detections": track}) for track in tracks]
+
+
+def box_iou(a: List[float], b: List[float]) -> float:
+    overlap = (
+        max(0, min(a[2], b[2]) - max(a[0], b[0]))
+        * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    )
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - overlap
+    return overlap / union if union > 0 else 0.0

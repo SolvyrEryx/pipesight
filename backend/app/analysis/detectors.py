@@ -249,6 +249,7 @@ class YoloDetector:
         confidence_threshold: float = 0.25,
         image_size: int = 640,
         source_model: Optional[str] = None,
+        device: Optional[str] = None,
     ):
         if not model_path.exists():
             raise FileNotFoundError(f"YOLO checkpoint not found: {model_path}")
@@ -258,10 +259,13 @@ class YoloDetector:
         self.confidence_threshold = confidence_threshold
         self.image_size = image_size
         self.source_model = source_model or model_path.stem
+        self.device = device
 
     def predict_frame(self, frame: np.ndarray, context: Dict[str, Any]) -> List[DetectionResult]:
         _ = context
-        results = self.model.predict(source=frame, imgsz=self.image_size, verbose=False)
+        results = self.model.predict(
+            source=frame, imgsz=self.image_size, device=self.device, verbose=False,
+        )
         if not results:
             return []
 

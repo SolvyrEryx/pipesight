@@ -3,10 +3,11 @@
 import { useEffect, useState, type DragEvent } from 'react'
 import type { Job } from '@/lib/types'
 import type { Finding, Street, ValidationStatus } from '@/lib/data'
-import { mediaUrl } from '@/lib/api'
+import { apiUrl, mediaUrl } from '@/lib/api'
 import { DAMAGE, MODEL_ID } from '@/lib/inspection-types'
 import { formatReminderShort, shortId } from '@/lib/inspection-helpers'
 import { SnapshotBoxes } from '@/components/Common'
+import VisibilityTimeline from '@/components/VisibilityTimeline'
 import { ArrowLeftIcon, BellIcon, CheckIcon, XIcon } from '@/components/icons'
 
 const KIND_STATUS: Record<string, ValidationStatus> = {
@@ -56,28 +57,30 @@ export default function ReviewBoard({
     <div className="kanban fade-in">
       <div className="kanban-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <button className="btn" onClick={onBack}><ArrowLeftIcon /> Zurück</button>
+          <button className="btn" onClick={onBack}><ArrowLeftIcon /> Back</button>
           <div>
             <div className="eyebrow">{shortId(street.id)}</div>
             <h2>{street.n}</h2>
           </div>
         </div>
         <div className="kanban-progress">
-          <span className="kanban-progress-label">Validierung</span>
+          <span className="kanban-progress-label">Review progress</span>
           <div className="kanban-progress-track">
             <div className="kanban-progress-fill" style={{ width: `${progress}%` }} />
           </div>
           <div className="kanban-progress-sub">{done}/{total} · <strong>{progress}%</strong></div>
         </div>
         <div className="kanban-actions">
-          <button className="btn ghost" onClick={onAnalyze}>Analyse neu starten</button>
-          <a className="btn berry" href={`/reports/${street.id}`}>Bericht öffnen</a>
+          <button className="btn ghost" onClick={onAnalyze}>Run scan again</button>
+          <a className="btn berry" href={`/reports/${street.id}`}>View report</a>
+          <a className="btn berry" href={apiUrl(`/api/videos/${street.id}/report.csv`)}>Download findings CSV</a>
         </div>
       </div>
+      <VisibilityTimeline key={street.id} street={street} job={job} findings={findings} onFinding={onFinding} />
       <div className="columns">
-        <FindingColumn kind="open" title="Offen · Fundbilder" className="col-open" findings={open} onFinding={onFinding} onStatus={onStatus} onReminder={onReminder} highlightedFindingId={highlightedFindingId} />
-        <FindingColumn kind="conf" title="Bestätigt" className="col-conf" findings={accepted} onFinding={onFinding} onStatus={onStatus} onReminder={onReminder} highlightedFindingId={highlightedFindingId} />
-        <FindingColumn kind="rej" title="Abgelehnt" className="col-rej" findings={rejected} onFinding={onFinding} onStatus={onStatus} onReminder={onReminder} highlightedFindingId={highlightedFindingId} />
+        <FindingColumn kind="open" title="Pending review" className="col-open" findings={open} onFinding={onFinding} onStatus={onStatus} onReminder={onReminder} highlightedFindingId={highlightedFindingId} />
+        <FindingColumn kind="conf" title="Confirmed" className="col-conf" findings={accepted} onFinding={onFinding} onStatus={onStatus} onReminder={onReminder} highlightedFindingId={highlightedFindingId} />
+        <FindingColumn kind="rej" title="Rejected" className="col-rej" findings={rejected} onFinding={onFinding} onStatus={onStatus} onReminder={onReminder} highlightedFindingId={highlightedFindingId} />
       </div>
     </div>
   )
@@ -116,12 +119,12 @@ function FindingColumn({ kind, title, className, findings, onFinding, onStatus, 
     >
       <div className="column-head">
         <div className="title"><span className="dot" />{title}</div>
-        <div className="count">{findings.length} {findings.length === 1 ? 'Befund' : 'Befunde'}</div>
+        <div className="count">{findings.length} {findings.length === 1 ? 'Finding' : 'Findings'}</div>
       </div>
       <div className="cards">
         {findings.length === 0 && (
           <div className={`empty-card${isDragOver ? ' col-empty--active' : ''}`}>
-            {isDragOver ? '↓ Hier ablegen' : '- KEINE EINTRÄGE -'}
+            {isDragOver ? '↓ Drop here' : '- NO FINDINGS -'}
           </div>
         )}
         {findings.map((finding, index) => (
@@ -158,7 +161,7 @@ function FindingCard({ finding, index, onOpen, onStatus, onReminder, highlighted
 
   return (
     <div
-      aria-label={`${finding.id} ${damage.name} Fund öffnen`}
+      aria-label={`${finding.id} ${damage.name} open finding`}
       className={`finding-card ${finding.st === 'accepted' ? 'confirmed' : finding.st === 'rejected' ? 'rejected' : ''}${finding.reminderIsDue ? ' reminder-due' : ''}${highlighted ? ' highlighted' : ''}${isDragging ? ' dragging' : ''}`}
       data-finding-id={finding.id}
       draggable
@@ -183,7 +186,7 @@ function FindingCard({ finding, index, onOpen, onStatus, onReminder, highlighted
         {finding.snapshotUrl && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={mediaUrl(finding.snapshotUrl)} alt={`Fundbild ${damage.name}`} className="thumb-img" />
+            <img src={mediaUrl(finding.snapshotUrl)} alt={`Detection frame ${damage.name}`} className="thumb-img" />
             <SnapshotBoxes finding={finding} />
           </>
         )}
@@ -193,7 +196,7 @@ function FindingCard({ finding, index, onOpen, onStatus, onReminder, highlighted
             <span className="code-tag">{finding.cf}%</span>
           </div>
           <div className="bottom">
-            <span className="meter">{finding.meterKnown === false ? 'm offen' : `m ${finding.m.toFixed(1)}`}</span>
+            <span className="meter">{finding.meterKnown === false ? 'm open' : `m ${finding.m.toFixed(1)}`}</span>
             <span>{finding.ts}</span>
           </div>
         </div>
@@ -201,12 +204,12 @@ function FindingCard({ finding, index, onOpen, onStatus, onReminder, highlighted
       <div className="card-body">
         <div className="card-row1">
           <span>{finding.id} · {damage.name}</span>
-          <span>{finding.sv ? `STUFE ${finding.sv}` : 'STUFE -'}</span>
+          <span>{finding.sv ? `SEVERITY ${finding.sv}` : 'SEVERITY -'}</span>
         </div>
         <div className="card-title">{finding.pos} · {models}</div>
         <div className="card-foot">
           <div className="confidence">
-            <span className="confidence-label">KI-Konfidenz</span>
+            <span className="confidence-label">Model confidence</span>
             <div className="confidence-row">
               <div className={`bar ${finding.cf >= 80 ? 'high' : finding.cf >= 50 ? 'mid' : 'low'}`}><i style={{ width: `${finding.cf}%` }} /></div>
               <span className="pct">{finding.cf}%</span>
@@ -217,11 +220,11 @@ function FindingCard({ finding, index, onOpen, onStatus, onReminder, highlighted
               <button
                 className={`reminder-btn${finding.reminderIsDue ? ' due' : finding.reminderDueAt ? ' set' : ''}`}
                 onClick={() => setReminderOpen(open => !open)}
-                title={finding.reminderIsDue ? 'Wiedervorlage fällig' : 'Erinnern'}
+                title={finding.reminderIsDue ? 'Reminder due' : 'Set reminder'}
                 type="button"
               >
                 <BellIcon />
-                <span>{finding.reminderDueAt ? reminderLabel : 'Erinnern'}</span>
+                <span>{finding.reminderDueAt ? reminderLabel : 'Set reminder'}</span>
               </button>
               {reminderOpen && (
                 <div className="reminder-popover">
@@ -251,10 +254,10 @@ function FindingCard({ finding, index, onOpen, onStatus, onReminder, highlighted
         {showQuick && (
           <div className="quick" onClick={event => event.stopPropagation()}>
             <button className="mini ok" onClick={() => onStatus(finding.id, 'accepted')}>
-              <CheckIcon /> BESTÄTIGEN
+              <CheckIcon /> CONFIRM
             </button>
             <button className="mini no" onClick={() => onStatus(finding.id, 'rejected')}>
-              <XIcon /> ABLEHNEN
+              <XIcon /> REJECT
             </button>
           </div>
         )}

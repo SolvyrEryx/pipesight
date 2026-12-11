@@ -188,7 +188,7 @@ export default function TopBar({
         >
           <Image
             src="/logo-placeholder.svg"
-            alt="SewerScan"
+            alt="PipeSight"
             width={124}
             height={38}
             unoptimized
@@ -219,7 +219,7 @@ export default function TopBar({
             onChange={e => { setQ(e.target.value); setDropOpen(true); setHoveredId(null) }}
             onFocus={() => setDropOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder="Auftrag, Straße, ID suchen…"
+            placeholder="Search inspections, streets, or IDs…"
             style={{
               flex: 1, background: 'none', border: 'none', outline: 'none',
               fontSize: 12, color: 'var(--text-0)', fontFamily: 'inherit', minWidth: 0,
@@ -246,7 +246,7 @@ export default function TopBar({
           }}>
             {noResults && (
               <div style={{ padding: '18px 16px', textAlign: 'center', color: 'var(--text-3)', fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '0.1em' }}>
-                KEINE ERGEBNISSE
+                NO RESULTS
               </div>
             )}
 
@@ -260,7 +260,7 @@ export default function TopBar({
                   background: 'rgba(8,145,178,0.03)',
                 }}>
                   <span style={{ display: 'inline-block', width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }}/>
-                  PRÜFAUFTRÄGE
+                  INSPECTIONS
                   <span style={{ marginLeft: 'auto', opacity: 0.6 }}>{pruef.length}</span>
                 </div>
                 {pruef.map(item => (
@@ -280,7 +280,7 @@ export default function TopBar({
                   background: 'rgba(16,185,129,0.03)',
                 }}>
                   <span style={{ display: 'inline-block', width: 5, height: 5, borderRadius: '50%', background: 'var(--ok)', flexShrink: 0 }}/>
-                  ARCHIV
+                  ARCHIVE
                   <span style={{ marginLeft: 'auto', opacity: 0.6 }}>{archiv.length}</span>
                 </div>
                 {archiv.map(item => (
@@ -297,9 +297,9 @@ export default function TopBar({
                 display: 'flex', gap: 14,
                 background: 'rgba(15,23,42,0.015)',
               }}>
-                <span>↑↓ navigieren</span>
-                <span>↵ öffnen</span>
-                <span>Esc schließen</span>
+                <span>↑↓ navigate</span>
+                <span>↵ open</span>
+                <span>Esc close</span>
               </div>
             )}
           </div>
@@ -313,7 +313,7 @@ export default function TopBar({
               <button
                 className={`reminder-topbar-btn${reminderItems.length > 0 ? ' has-items' : ''}`}
                 onClick={() => setReminderOpen(open => !open)}
-                title="Wiedervorlagen"
+                title="Reminders"
                 type="button"
               >
                 <BellIcon />
@@ -321,9 +321,9 @@ export default function TopBar({
               </button>
               {reminderOpen && (
                 <div className="reminder-menu">
-                  <div className="reminder-menu-head">Wiedervorlage</div>
+                  <div className="reminder-menu-head">Reminder</div>
                   {reminderItems.length === 0 && (
-                    <div className="reminder-empty">Keine fällig</div>
+                    <div className="reminder-empty">No reminders due</div>
                   )}
                   {reminderItems.map(item => (
                     <button
@@ -344,11 +344,11 @@ export default function TopBar({
             </div>
             <div className="user-chip" title={user.role}>
               <span>{user.name.toUpperCase()}</span>
-              <span className="avatar" role="img" aria-label={`${user.name} Profilbild`}>{user.initials}</span>
+              <span className="avatar" role="img" aria-label={`${user.name} profile picture`}>{user.initials}</span>
             </div>
             <button
               onClick={onLogout}
-              title="Abmelden"
+              title="Sign out"
               style={{
                 background: 'none', border: '1px solid rgba(255,255,255,0.12)',
                 borderRadius: 7, padding: '5px 9px', cursor: 'pointer',

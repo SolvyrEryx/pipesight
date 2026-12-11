@@ -1,4 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import { resolve } from "node:path";
+
+const backend = "http://127.0.0.1:18137";
+const python = resolve(
+  process.env.PIPESIGHT_TEST_PYTHON ||
+  (process.platform === "win32" ? "../.venv-gpu/Scripts/python.exe" : "../.venv/bin/python"),
+);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,21 +18,21 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] }
+      use: { ...devices["Desktop Chrome"], channel: process.env.PIPESIGHT_TEST_BROWSER }
     }
   ],
   webServer: [
     {
-      command:
-        "APP_QUEUE_MODE=sync APP_DATA_DIR=../data/e2e ../.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 18137",
+      command: `"${python}" -m uvicorn app.main:app --host 127.0.0.1 --port 18137`,
       cwd: "../backend",
-      url: "http://127.0.0.1:18137/api/health",
+      env: { APP_QUEUE_MODE: "sync", APP_DATA_DIR: "../data/e2e", APP_ANALYSIS_SAMPLE_FPS: "2" },
+      url: `${backend}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 30_000
     },
     {
-      command:
-        "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18137 NEXT_PUBLIC_WS_BASE_URL=ws://127.0.0.1:18137 npm run dev -- --hostname 127.0.0.1 --port 13137",
+      command: "npm run dev -- --hostname 127.0.0.1 --port 13137",
+      env: { NEXT_PUBLIC_API_BASE_URL: backend, NEXT_PUBLIC_WS_BASE_URL: "ws://127.0.0.1:18137" },
       cwd: ".",
       url: "http://127.0.0.1:13137",
       reuseExistingServer: !process.env.CI,

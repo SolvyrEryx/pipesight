@@ -96,7 +96,7 @@ export default function App() {
         if (bundle.job) watchJob(bundle.job)
       })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Backend nicht erreichbar')
+      setError(caught instanceof Error ? caught.message : 'Could not reach the backend')
     } finally {
       setLoading(false)
     }
@@ -140,7 +140,7 @@ export default function App() {
         return next
       })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Review konnte nicht gespeichert werden')
+      setError(caught instanceof Error ? caught.message : 'Could not save the review')
     }
   }, [findings])
 
@@ -162,7 +162,7 @@ export default function App() {
         return next
       })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Wiedervorlage konnte nicht gespeichert werden')
+      setError(caught instanceof Error ? caught.message : 'Could not save the reminder')
     }
   }, [findings])
 
@@ -173,17 +173,19 @@ export default function App() {
     if (eventIds.length === 0) return
     setError(null)
     try {
-      const updatedEvents = await Promise.all(eventIds.map(eventId => reviewEvent(eventId, target.st, note)))
+      const updatedEvents = await Promise.all(eventIds.map(eventId => reviewEvent(eventId, undefined, note)))
       setEventsByVideo(prev => {
         const next = { ...prev }
         for (const updated of updatedEvents) {
           const existing = next[updated.video_id] ?? []
-          next[updated.video_id] = existing.map(event => event.id === updated.id ? updated : event)
+          next[updated.video_id] = existing.map(event =>
+            event.id === updated.id ? { ...event, review_note: updated.review_note } : event,
+          )
         }
         return next
       })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Notiz konnte nicht gespeichert werden')
+      setError(caught instanceof Error ? caught.message : 'Could not save the note')
     }
   }, [findings])
 
@@ -198,7 +200,7 @@ export default function App() {
         await refreshVideo(video.id)
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Analyse konnte nicht gestartet werden')
+      setError(caught instanceof Error ? caught.message : 'Could not start the scan')
     }
   }, [refreshActiveJobs, refreshVideo, watchJob])
 
@@ -233,7 +235,7 @@ export default function App() {
         await runAnalysis(video)
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Upload fehlgeschlagen')
+      setError(caught instanceof Error ? caught.message : 'Upload failed')
     } finally {
       setUploading(false)
       await refreshAll()
@@ -247,7 +249,7 @@ export default function App() {
       setVideos(prev => upsertById(prev, video))
       return video
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Standort konnte nicht gespeichert werden'
+      const message = caught instanceof Error ? caught.message : 'Could not save the location'
       setError(message)
       throw caught
     }
@@ -260,7 +262,7 @@ export default function App() {
       setVideos(prev => upsertById(prev, video))
       return video
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Standortvorschlag konnte nicht erstellt werden'
+      const message = caught instanceof Error ? caught.message : 'Could not suggest a location'
       setError(message)
       throw caught
     }
@@ -287,14 +289,14 @@ export default function App() {
       return {
         id: street.id,
         label: street.n,
-        sub: `${shortId(street.id)} · ${street.len} · ${open} offen`,
+        sub: `${shortId(street.id)} · ${street.len} · ${open} open`,
         category: 'pruefauftrag' as const,
       }
     }),
     ...archiveEntries.map(entry => ({
       id: entry.id,
       label: entry.n,
-      sub: `${entry.date} · ${entry.total} Befunde`,
+      sub: `${entry.date} · ${entry.total} Findings`,
       category: 'archiv' as const,
     })),
   ]

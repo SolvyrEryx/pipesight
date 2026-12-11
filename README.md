@@ -1,5 +1,7 @@
 # Sewer Inspection AI
 
+**PipeSight fork.** Start with [initialize.md](initialize.md) for installation, the trained model, demo data, tests, and the development handoff. The original upstream documentation follows.
+
 [![CI](https://github.com/ChrBoebel/sewer-inspection-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/ChrBoebel/sewer-inspection-ai/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)

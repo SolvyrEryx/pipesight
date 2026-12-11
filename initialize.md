@@ -4,7 +4,7 @@ This is the starting point for continuing development. PipeSight is a local sewe
 
 ## Quick start on Windows
 
-Install Git, PowerShell, Python 3.11 or 3.12 using `uv`, Node.js 24, and FFmpeg with `ffprobe` and the `libx264` encoder on PATH. GPU support is optional. Open the private repository using the GitHub account that owns it.
+Install Git, PowerShell, `uv`, Node.js 24, and FFmpeg with `ffprobe` and the `libx264` encoder on PATH. The commands below install a Python 3.11 environment. GPU support is optional.
 
 ```powershell
 git clone https://github.com/SolvyrEryx/pipesight.git
@@ -16,9 +16,13 @@ uv pip install --python $python -r backend/requirements.txt 'ultralytics==8.3.22
 npm.cmd --prefix frontend ci
 ```
 
-Download **best.pt** from the repository’s private [handoff release](https://github.com/SolvyrEryx/pipesight/releases/tag/handoff-v1). Save it as `demo-assets/best.pt` in the checkout. It is the checkpoint tested for the demo. Keep its upstream dataset attribution with it.
+Fetch the tested checkpoint from the public GitHub release and verify its checksum:
 
 ```powershell
+$null = New-Item -ItemType Directory -Force demo-assets
+Invoke-WebRequest 'https://github.com/SolvyrEryx/pipesight/releases/download/handoff-v1/best.pt' -OutFile demo-assets/best.pt
+$expected = '8c5d574826aed2e8e4c6243e36cad938b08547410e0eac352525f556cdb336e2'
+if ((Get-FileHash demo-assets/best.pt -Algorithm SHA256).Hash -ne $expected) { throw 'Checkpoint checksum mismatch.' }
 & .\scripts\start-pipesight.ps1 -Python $python -Device cpu -Checkpoint .\demo-assets\best.pt
 ```
 
@@ -32,7 +36,9 @@ Import a UTF-8 camera CSV with `timestamp_sec,distance_m` and an optional pipe I
 
 For repeat-pass testing, upload a second clip for the same pipe, give its log the matching pipe ID and the same measured or simulated designation, then open a flagged gap in the original. Choose the second scan, confirm a common distance origin, and compare. Full candidate coverage enables reviewer verification. Partial coverage remains open.
 
-The original development workspace includes the edited Marblehead fixture, the matching simulated camera log and the Sheffield reference pair. To regenerate examples from source, follow [the fixture instructions](workspace/build.md). The notes in that directory preserve the original layout, where `pipesight/` was inside `coderush/`. Substitute the checkout paths above when following those notes. Source video and database rows can be recreated through the UI. Real paired surveys are still needed for accuracy validation.
+Run `& .\scripts\prepare-demo.ps1` from the checkout for the Marblehead video, edited visibility fixture, and simulated log in `demo-assets`. Upload both videos, give both imports the pipe ID `DEMO-PIPE-07`, and mark both logs simulated. Flag the dark interval in `visibility-edited-demo.mp4`, then choose `marblehead-cctv.mp4` as the repeat. These two versions of the same recording test the workflow. Independent paired surveys are still needed for accuracy validation. [Public footage source](https://resump.org/public-sewer-inspections/)
+
+The checkout includes the training scripts, selection manifest, evaluation, and source links. Download the labeled images again if you want to retrain. The full training dataset, generated runtime state, and machine-specific dependencies are outside the clone. The notes in `workspace/` preserve the original laptop layout, where `pipesight/` was inside `coderush/`. Use this guide for setup, and use [the original build notes](workspace/build.md) for provenance and training commands.
 
 ## Continue developing
 
@@ -44,4 +50,4 @@ The original development workspace includes the edited Marblehead fixture, the m
 
 Frame analysis is in `backend/app/analysis`, distance projection in `backend/app/camera_distance.py`, repeat matching in `backend/app/repeat_pass.py`, and packet building in `backend/app/handoff.py`. The review timeline and repeat comparison are in `frontend/components`. Run backend tests with `& $python -m pytest -q`, then `npm.cmd --prefix frontend run typecheck`, `npm.cmd --prefix frontend run lint`, and `npm.cmd --prefix frontend run test`. The browser suite uses `PIPESIGHT_TEST_VIDEO` and `PIPESIGHT_VISIBILITY_TEST_VIDEO` when set.
 
-The fork is based on Christopher Böbel’s Sewer Inspection AI, upstream commit `5b261e04c21627ce9e99bb3abcb92e095989f973`, under [AGPL-3.0](LICENSE). GitHub visibility is private. Keep code, field footage, datasets and checkpoints under their applicable terms if sharing or deploying this project.
+The fork is based on Christopher Böbel’s Sewer Inspection AI, upstream commit `5b261e04c21627ce9e99bb3abcb92e095989f973`, under [AGPL-3.0](LICENSE). Keep code, field footage, datasets and checkpoints under their applicable terms if sharing or deploying this project.
